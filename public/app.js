@@ -93,16 +93,18 @@ const EN = {
   ok: 'Correct', no: 'Incorrect', left: 'Remaining', yours: 'Your answer', yoursOk: 'Your answer, correct', right: 'Correct answer', why: 'Explanation', replay: 'Replay', showWhy: 'Show explanation', review: 'Review your mistakes', none: 'You did not answer this question.', back: 'Keep going',
   all: 'Retake the exam', home: 'Choose another university', map: 'Questions', q: (i, n) => `Question ${i} of ${n}`, score: (g, n) => `${g} of ${n} correct`, blank: n => `Unanswered questions: ${n}`, perfect: 'Every answer is correct.'
 }
+// Subscripts are written _{k}.
+const rich = s => esc(s).replace(/_\{([^{}]{1,16})\}/g, '<sub>$1</sub>')
 // Only opacity is animated, on plain inline spans, so mixed Arabic and English keep their order.
-const ink = s => { const w = s.split(/(\s+)/), step = Math.min(.05, 1.8 / w.length); return w.map((x, i) => x.trim() ? `<span style="animation-delay:${(.4 + i * step).toFixed(2)}s">${esc(x)}</span>` : x).join('') }
+const ink = s => { const w = s.split(/(\s+)/), step = Math.min(.05, 1.8 / w.length); return w.map((x, i) => x.trim() ? `<span style="animation-delay:${(.4 + i * step).toFixed(2)}s">${rich(x)}</span>` : x).join('') }
 const canExplain = q => !!(q.why || scene(q.scene))
 function explain(el, q, p, T) {
   const names = f => q.options.filter(f).map(o => o.text).join(T === EN ? ', ' : '، ')
-  const art = () => scene(q.scene) || `<div class="swap" dir="auto">${p.length ? `<s>${esc(names((o, k) => p.includes(k) && !o.ok) || names((o, k) => p.includes(k)))}</s>` : ''}<b>${esc(names(o => o.ok))}</b></div>`
+  const art = () => scene(q.scene) || `<div class="swap" dir="auto">${p.length ? `<s>${rich(names((o, k) => p.includes(k) && !o.ok) || names((o, k) => p.includes(k)))}</s>` : ''}<b>${rich(names(o => o.ok))}</b></div>`
   const play = () => { el.innerHTML = `<div class="row"><h2 class="grow">${T.why}</h2><button class="text" data-replay>${T.replay}</button></div><div class="stage">${art()}</div>${q.why ? `<p class="ink pre" dir="auto">${ink(q.why)}</p>` : ''}`; playScene(el); $$('[data-replay]').forEach(b => { if (el.contains(b)) b.onclick = () => { play(); el.querySelector('[data-replay]').focus() } }) }
   el.hidden = false; play()
 }
-const optRow = (q, p, T) => q.options.map((o, k) => { const m = p.includes(k); return `<div class="o ${o.ok ? 'right' : m ? 'wrong' : ''}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${esc(o.text)}</span>${o.ok || m ? `<em>${o.ok ? (m ? T.yoursOk : T.right) : T.yours}</em>` : ''}</div>` }).join('')
+const optRow = (q, p, T) => q.options.map((o, k) => { const m = p.includes(k); return `<div class="o ${o.ok ? 'right' : m ? 'wrong' : ''}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${rich(o.text)}</span>${o.ok || m ? `<em>${o.ok ? (m ? T.yoursOk : T.right) : T.yours}</em>` : ''}</div>` }).join('')
 
 function examRoom(E, uni) {
   const T = /[\u0600-\u06ff]/.test(E.title + JSON.stringify(E.questions)) ? AR : EN, attr = `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`
@@ -143,8 +145,8 @@ function examRoom(E, uni) {
   }
   function draw() {
     const q = Q[i], p = A[q.id]
-    $('#q').innerHTML = `<h1 class="num">${T.q(i + 1, Q.length)}</h1><div class="stem" id="stem" dir="auto">${esc(q.text)}</div>${img(q.image)}${q.multi && !p ? `<p class="small">${T.multi}</p>` : ''}
-    ${p ? `<div class="opts done ${q.multi ? 'multi' : ''}">${optRow(q, p, T)}</div>` : `<fieldset class="opts ${q.multi ? 'multi' : ''}" aria-labelledby="stem">${q.options.map((o, k) => `<label class="o"><input type="${q.multi ? 'checkbox' : 'radio'}" name="o" id="o${k}" value="${k}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${esc(o.text)}</span></label>`).join('')}</fieldset>${q.multi ? `<button class="main" id="check" disabled>${T.check}</button>` : ''}`}`
+    $('#q').innerHTML = `<h1 class="num">${T.q(i + 1, Q.length)}</h1><div class="stem" id="stem" dir="auto">${rich(q.text)}</div>${img(q.image)}${q.multi && !p ? `<p class="small">${T.multi}</p>` : ''}
+    ${p ? `<div class="opts done ${q.multi ? 'multi' : ''}">${optRow(q, p, T)}</div>` : `<fieldset class="opts ${q.multi ? 'multi' : ''}" aria-labelledby="stem">${q.options.map((o, k) => `<label class="o"><input type="${q.multi ? 'checkbox' : 'radio'}" name="o" id="o${k}" value="${k}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${rich(o.text)}</span></label>`).join('')}</fieldset>${q.multi ? `<button class="main" id="check" disabled>${T.check}</button>` : ''}`}`
     $('#why').hidden = true; $('#why').innerHTML = ''
     if (p && !isRight(q, p) && canExplain(q)) explain($('#why'), q, p, T)
     bar()
@@ -167,7 +169,7 @@ function examRoom(E, uni) {
     ls.del(key)
     const bad = Q.filter(q => !isRight(q, A[q.id])), good = Q.length - bad.length
     show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>${T.score(good, Q.length)}</h1><p>${esc(E.title)}</p><div class="row"><button class="main" id="all">${T.all}</button><button data-go="home" class="quiet">${T.home}</button></div></div></div></section>
-    <section class="wrap narrow page">${bad.length ? `<h2>${T.review}</h2>${bad.map((q, n) => { const p = A[q.id] || []; return `<article class="rev"><h3>${T.q(Q.indexOf(q) + 1, Q.length)}</h3><p class="pre" dir="auto">${esc(q.text)}</p>${img(q.image)}<div class="opts done">${optRow(q, p, T)}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}${canExplain(q) ? `<div><button data-why="${n}">${T.showWhy}</button></div><section class="whybox" hidden></section>` : ''}</article>` }).join('')}` : `<h2>${T.perfect}</h2>`}</section></main>`)
+    <section class="wrap narrow page">${bad.length ? `<h2>${T.review}</h2>${bad.map((q, n) => { const p = A[q.id] || []; return `<article class="rev"><h3>${T.q(Q.indexOf(q) + 1, Q.length)}</h3><p class="pre" dir="auto">${rich(q.text)}</p>${img(q.image)}<div class="opts done">${optRow(q, p, T)}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}${canExplain(q) ? `<div><button data-why="${n}">${T.showWhy}</button></div><section class="whybox" hidden></section>` : ''}</article>` }).join('')}` : `<h2>${T.perfect}</h2>`}</section></main>`)
     app.firstElementChild.dir = T.dir
     $('#all').onclick = () => { A = {}; room() }
     app.querySelector('.page').onclick = e => { const b = e.target.closest('[data-why]'); if (b) { const q = bad[b.dataset.why], el = b.closest('.rev').querySelector('.whybox'); b.parentElement.remove(); explain(el, q, A[q.id] || [], T) } }

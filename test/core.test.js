@@ -79,10 +79,11 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   let app = make()
   for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count]), [['anatomyskeletal3', 40]])
   assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams.length, 0)
+  assert.deepEqual((await post(app, 'exams', { uni: 'عاشور' })).exams.map(e => e.count), [20, 20])
   const { exam } = await post(app, 'exam', { id: 'anatomyskeletal3' })
   assert.doesNotMatch(JSON.stringify(exam), /[\u0600-\u06ff]/)
   const drawn = readFileSync(new URL('../public/scenes.js', import.meta.url), 'utf8')
-  for (const q of exam.questions) { assert.ok(q.why); assert.ok(new RegExp(`^  ${q.scene.split(':')[0]}(:|,)`, 'm').test(drawn), q.scene) }
+  for (const q of content.flatMap(e => e.questions)) { assert.equal(q.options.filter(o => o.ok).length, 1); assert.ok(q.why); assert.ok(new RegExp(`^  ${q.scene.split(':')[0]}(:|,)`, 'm').test(drawn), q.scene) }
 
   // what the first release stored, with one question edited by the teacher, plus the old sample
   const old = s.m.get('exam/anatomyskeletal3')

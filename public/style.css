@@ -9,6 +9,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'IBM Plex Sans
 #app{min-height:100%;display:flex;flex-direction:column}
 h1,h2,h3,p,dl,dd{margin:0}h1{font-size:clamp(30px,4.6vw,46px);line-height:1.2;font-weight:700;text-wrap:balance}
 h2{font-size:20px;line-height:1.35;font-weight:600}h3{font-size:16px;font-weight:600}
+sub{font-size:.7em;line-height:0}
 small,.small{font-size:14px;color:var(--soft)}
 .wrap{width:100%;max-width:1140px;margin-inline:auto;padding-inline:20px}.narrow{max-width:780px}
 .wait{margin:20vh auto;color:var(--soft)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}.stackv{display:grid;gap:16px}.pre{white-space:pre-line}

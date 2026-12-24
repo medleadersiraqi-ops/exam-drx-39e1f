@@ -27,6 +27,12 @@
 @keyframes s-bob{50%{transform:translateY(-9px)}}
 @keyframes s-jig{50%{transform:translate(4px,-5px)}}
 @keyframes s-swing{from{transform:rotate(26deg)}to{transform:rotate(-8deg)}}
+@keyframes s-ball{50%{transform:translateX(300px)}}
+@keyframes s-spin{50%{transform:rotate(358deg)}}
+@keyframes s-slide{to{transform:translateX(60px)}}
+@keyframes s-hang{from{transform:translateY(-14px)}to{transform:translateY(46px)}}
+@keyframes s-shake{50%{transform:translate(4px,-3px)}}
+@keyframes s-hill{0%,12%{transform:none}35%{transform:translate(80px,0)}70%,100%{transform:translate(270px,-120px)}}
 .stage svg [style*=s-pop],.stage svg [style*=s-widen],.stage svg [style*=s-ring],.stage svg [style*=s-beat]{transform-box:fill-box!important;transform-origin:center}
 .stage svg [style*=s-stretch]{transform-box:fill-box!important;transform-origin:left}
 .stage svg [style*=s-tall]{transform-box:fill-box!important}
