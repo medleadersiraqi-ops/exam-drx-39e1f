@@ -1,6 +1,7 @@
 // Exams that ship with the site. Each is added once, on the first request after a deploy;
 // from then on the teacher's page owns it, so edits and deletions there stay. Raising v only
-// adds a missing explanation and drawing (public/scenes.js) to questions whose text is unchanged.
+// adds a missing explanation and drawing (public/scenes.js) to questions whose text is unchanged,
+// and renames the university called `was`.
 export const content = [{
   id: 'anatomyskeletal3',
   v: 2,
@@ -52,7 +53,9 @@ export const content = [{
 }, {
   id: 'physicsohm3',
   title: 'Physics Lab: Ohm’s Law (Experiment 3)',
-  universities: ['جامعة عاشور'],
+  v: 2,
+  universities: ['جامعة آشور'],
+  was: 'جامعة عاشور',
   published: true,
   questions: [
     {"text": "The mathematical form of Ohm’s law is:", "options": [{"text": "V = I / R"}, {"text": "V = R / I"}, {"text": "V = I × R", "ok": true}, {"text": "V = I + R"}], "why": "Ohm’s law: voltage equals current multiplied by resistance.", "scene": "ohm:law"},
@@ -79,7 +82,9 @@ export const content = [{
 }, {
   id: 'physicsfriction1',
   title: 'Physics Lab: Coefficient of Friction (Experiment 1)',
-  universities: ['جامعة عاشور'],
+  v: 2,
+  universities: ['جامعة آشور'],
+  was: 'جامعة عاشور',
   published: true,
   questions: [
     {"text": "Friction is best defined as the force that:", "options": [{"text": "pulls every object toward the center of the Earth"}, {"text": "resists the relative motion of two surfaces in contact", "ok": true}, {"text": "pushes an object perpendicular to the surface it is on"}, {"text": "keeps an object moving at a constant speed"}], "why": "Friction acts where two surfaces touch, and it resists one sliding over the other. The pull toward the Earth is gravity, and the push perpendicular to a surface is the normal force.", "scene": "frict:define"},

@@ -79,7 +79,7 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   let app = make()
   for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count]), [['anatomyskeletal3', 40]])
   assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams.length, 0)
-  assert.deepEqual((await post(app, 'exams', { uni: 'عاشور' })).exams.map(e => e.count), [20, 20])
+  assert.deepEqual((await post(app, 'exams', { uni: 'اشور' })).exams.map(e => e.count), [20, 20])
   const { exam } = await post(app, 'exam', { id: 'anatomyskeletal3' })
   assert.doesNotMatch(JSON.stringify(exam), /[\u0600-\u06ff]/)
   const drawn = readFileSync(new URL('../public/scenes.js', import.meta.url), 'utf8')
@@ -92,9 +92,12 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   s.m.set('site/content-anatomyskeletal3', { at: 1 })
   s.m.set('site/seeded', { at: 1 })
   for (const k of ['meta/', 'exam/']) s.m.set(k + 'sample123', { id: 'sample123', title: 'نموذج تجريبي: معلومات علمية عامة', sample: true, published: true, universities: [], questions: [], count: 10 })
+  s.m.set('site/content-physicsohm3', { v: 1 })
+  for (const k of ['meta/', 'exam/']) s.m.get(k + 'physicsohm3').universities = ['جامعة عاشور', 'جامعة بابل']
   app = make()
   const now = (await post(app, 'exam', { id: 'anatomyskeletal3' })).exam.questions
   assert.equal(now[0].scene, 'cartilage')
+  assert.deepEqual(s.m.get('meta/physicsohm3').universities, ['جامعة آشور', 'جامعة بابل'])
   assert.deepEqual([now[1].text, now[1].scene], ['edited', ''])
   assert.equal(s.m.has('meta/sample123'), false)
 

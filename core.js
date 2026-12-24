@@ -152,6 +152,7 @@ export function createApp({ store, password, content = [] }) {
       else if (mine) {
         const by = new Map(e.questions.map(q => [q.text, q]))
         for (const q of mine.questions) { const n = by.get(q.text); q.why ||= n?.why ?? ''; q.scene ||= n?.scene ?? '' }
+        if (e.was) mine.universities = mine.universities.map(u => normUni(u) === normUni(e.was) ? e.universities[0] : u)
         await putExam(mine)
       }
       await store.set(key, { v, at: Date.now() })
