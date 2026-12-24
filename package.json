@@ -3,11 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
-    "demo": "node tools/build-demo.js"
+    "test": "node --test"
   },
-  "dependencies": { "@netlify/blobs": "^10.0.0" }
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
 }

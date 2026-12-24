@@ -37,6 +37,8 @@ function cleanExam(e, old) {
     text: text(q.text, 8000),
     image: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.image) ? q.image : '',
     multi: !!q.multi,
+    why: text(q.why, 4000),
+    scene: typeof q.scene === 'string' && /^[a-z]{2,20}(:[a-z0-9]{1,20})?$/.test(q.scene) ? q.scene : '',
     options: (Array.isArray(q.options) ? q.options : []).slice(0, 8)
       .map(o => ({ text: text(o.text, 2000), ok: !!o.ok })).filter(o => o.text)
   }))
@@ -45,12 +47,12 @@ function cleanExam(e, old) {
     title: text(e.title, 160),
     universities: (Array.isArray(e.universities) ? e.universities : []).map(u => text(u, 120)).filter(Boolean).slice(0, 80),
     published: !!e.published,
-    sample: !!old?.sample,
     updatedAt: Date.now(),
     questions
   }
   need(exam.title, 400, 'اكتب عنوان الامتحان')
   if (exam.published) {
+    need(exam.universities.length, 400, 'اكتب اسم الجامعة التي يظهر لها الامتحان')
     need(questions.length, 400, 'أضف سؤالاً واحداً على الأقل قبل النشر')
     questions.forEach((q, i) => {
       const right = q.options.filter(o => o.ok).length
@@ -65,9 +67,9 @@ function cleanExam(e, old) {
 
 const summary = ({ questions, ...e }) => ({ ...e, count: questions.length })
 
-export function createApp({ store, password, seed = true, content = [] }) {
+export function createApp({ store, password, content = [] }) {
   const fails = new Map()
-  let seeded
+  let planted
 
   const allMeta = async () => (await Promise.all((await store.keys('meta/')).map(store.get))).filter(Boolean)
   const exam = async id => {
@@ -77,28 +79,32 @@ export function createApp({ store, password, seed = true, content = [] }) {
     return e
   }
   const putExam = async e => { await store.set('exam/' + e.id, e); await store.set('meta/' + e.id, summary(e)) }
-  const isFor = (e, uni) => !e.universities.length || e.universities.some(x => normUni(x) === normUni(uni))
+  const isFor = (e, uni) => e.universities.some(x => normUni(x) === normUni(uni))
 
   const open = {
+    // Only universities that a teacher wrote on a published exam.
     async unis() {
-      const own = (await allMeta()).filter(e => e.published).flatMap(e => e.universities)
-      return { universities: [...new Set(own)] }
+      const by = new Map()
+      for (const e of await allMeta()) if (e.published) for (const name of e.universities) {
+        const u = by.get(normUni(name)) ?? { name, exams: 0, questions: 0 }
+        u.exams++; u.questions += e.count
+        by.set(normUni(name), u)
+      }
+      return { universities: [...by.values()].sort((a, b) => a.name.localeCompare(b.name, 'ar')) }
     },
 
-    // The sample shows only where the university has nothing of its own yet.
     async exams({ uni }) {
       need(normUni(uni), 400, 'اختر الجامعة')
-      const list = (await allMeta()).filter(e => e.published && isFor(e, uni)), real = list.filter(e => !e.sample)
       return {
-        exams: (real.length ? real : list).sort((a, b) => b.updatedAt - a.updatedAt)
-          .map(({ id, title, count, sample }) => ({ id, title, count, sample }))
+        exams: (await allMeta()).filter(e => e.published && isFor(e, uni)).sort((a, b) => b.updatedAt - a.updatedAt)
+          .map(({ id, title, count }) => ({ id, title, count }))
       }
     },
 
     async exam({ id }) {
       const e = await exam(id)
       need(e.published, 404, 'الامتحان غير منشور')
-      return { exam: { id: e.id, title: e.title, sample: e.sample, questions: e.questions } }
+      return { exam: { id: e.id, title: e.title, questions: e.questions } }
     },
 
     async login({ password: p }, ip) {
@@ -139,12 +145,22 @@ export function createApp({ store, password, seed = true, content = [] }) {
 
   async function plant() {
     for (const e of content) {
-      if (await store.get('site/content-' + e.id)) continue
-      await putExam(cleanExam(e, { id: e.id }))
-      await store.set('site/content-' + e.id, { at: Date.now() })
+      const key = 'site/content-' + e.id, done = await store.get(key), v = e.v ?? 1
+      if (done && (done.v ?? 1) >= v) continue
+      const mine = done && await store.get('exam/' + e.id)
+      if (!done) await putExam(cleanExam(e, { id: e.id }))
+      else if (mine) {
+        const by = new Map(e.questions.map(q => [q.text, q]))
+        for (const q of mine.questions) { const n = by.get(q.text); q.why ||= n?.why ?? ''; q.scene ||= n?.scene ?? '' }
+        await putExam(mine)
+      }
+      await store.set(key, { v, at: Date.now() })
     }
-    if (await store.get('site/seeded')) return
-    if (await store.setNew('site/seeded', { at: Date.now() })) await putExam({ ...cleanExam(SAMPLE), sample: true })
+    // Earlier versions planted a sample exam for every university.
+    if (await store.get('site/seeded')) {
+      for (const e of await allMeta()) if (e.sample && e.title === 'نموذج تجريبي: معلومات علمية عامة') { await store.del('meta/' + e.id); await store.del('exam/' + e.id) }
+      await store.del('site/seeded')
+    }
   }
 
   return async function app(req, ip = '') {
@@ -153,7 +169,7 @@ export function createApp({ store, password, seed = true, content = [] }) {
     })
     try {
       need(req.method === 'POST', 405, 'طلب غير صحيح')
-      if (seed) await (seeded ??= plant().catch(e => { seeded = null; throw e }))
+      await (planted ??= plant().catch(e => { planted = null; throw e }))
       const name = new URL(req.url).pathname.replace(/^\/api\//, '')
       const isAdm = name.startsWith('admin/')
       const table = isAdm ? admin : open, fn = isAdm ? name.slice(6) : name
@@ -169,23 +185,4 @@ export function createApp({ store, password, seed = true, content = [] }) {
       return reply(500, { error: 'حدث خطأ في الخادم. حاول مرة أخرى' })
     }
   }
-}
-
-const mk = (t, options, right, multi = false) => ({
-  text: t, multi, options: options.map((x, i) => ({ text: x, ok: [right].flat().includes(i) }))
-})
-const SAMPLE = {
-  title: 'نموذج تجريبي: معلومات علمية عامة', universities: [], published: true,
-  questions: [
-    mk('أي عضية في الخلية تنتج معظم جزيئات ATP؟', ['النواة', 'الميتوكوندريا', 'الرايبوسوم', 'جهاز كولجي'], 1),
-    mk('ما الرمز الكيميائي لعنصر الصوديوم؟', ['S', 'So', 'Na', 'N'], 2),
-    mk('ما وحدة قياس القوة في النظام الدولي؟', ['الجول', 'النيوتن', 'الواط', 'الباسكال'], 1),
-    mk('ما مشتقة الدالة f(x) = x³ ؟', ['x²', '3x', '3x²', 'x⁴ / 4'], 2),
-    mk('Which data structure removes the most recently added item first?', ['Queue', 'Stack', 'Linked list', 'Hash table'], 1),
-    mk('أي مما يأتي من الغازات النبيلة؟ اختر كل ما ينطبق.', ['الهيليوم', 'النيتروجين', 'النيون', 'الكلور'], [0, 2], true),
-    mk('كم زوجاً من الكروموسومات في الخلية الجسمية الطبيعية للإنسان؟', ['22', '23', '24', '46'], 1),
-    mk('تزداد سرعة الصوت عند انتقاله من الهواء إلى الماء.', ['صح', 'خطأ'], 0),
-    mk('إذا رُميت قطعة نقد عادلة مرتين، فما احتمال ظهور الصورة في المرتين؟', ['1/2', '1/3', '1/4', '3/4'], 2),
-    mk('ما قيمة العدد الثنائي 1010 في النظام العشري؟', ['8', '10', '12', '20'], 1)
-  ]
 }

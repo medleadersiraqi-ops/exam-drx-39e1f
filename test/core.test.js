@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { createApp, normUni } from '../core.js'
 import { content } from '../content.js'
 
@@ -10,7 +11,7 @@ function setup(password = 'secret-pass') {
     setNew: async (k, v) => !m.has(k) && !!m.set(k, c(v)), del: async k => void m.delete(k),
     keys: async p => [...m.keys()].filter(k => k.startsWith(p))
   }
-  const app = createApp({ store, password, seed: false })
+  const app = createApp({ store, password })
   const call = async (name, body = {}, token = '') => {
     const r = await app(new Request('http://x/api/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + token }, body: JSON.stringify(body) }), 'ip')
     return { status: r.status, ...(await r.json()) }
@@ -49,11 +50,11 @@ test('drafts stay closed', async () => {
   assert.equal((await s.call('exam', { id: s.exam.id })).status, 404)
 })
 
-test('the sample gives way to a real exam', async () => {
-  const s = await ready(), app = createApp({ store: s.store, password: 'secret-pass' })
-  const list = async uni => (await (await app(new Request('http://x/api/exams', { method: 'POST', body: JSON.stringify({ uni }) }))).json()).exams.map(e => e.sample)
-  assert.deepEqual(await list('بغداد'), [false])
-  assert.deepEqual(await list('بابل'), [true])
+test('students see only the universities written on published exams', async () => {
+  const s = await ready()
+  await s.call('admin/put', { exam: { title: 'draft', universities: ['جامعة بابل'], questions: [] } }, s.admin)
+  assert.deepEqual((await s.call('unis')).universities, [{ name: 'جامعة بغداد', exams: 1, questions: 2 }])
+  assert.equal((await s.call('admin/put', { exam: { title: 'T', published: true, universities: [], questions: [q] } }, s.admin)).status, 400)
 })
 
 test('the admin side is closed without a valid login', async () => {
@@ -67,20 +68,37 @@ test('the admin side is closed without a valid login', async () => {
 
 test('an unfinished question blocks publishing only', async () => {
   const s = await ready()
-  const bad = { title: 'T', published: true, questions: [{ text: 'q', options: [{ text: 'a' }, { text: 'b' }] }] }
+  const bad = { title: 'T', published: true, universities: ['x'], questions: [{ text: 'q', options: [{ text: 'a' }, { text: 'b' }] }] }
   assert.equal((await s.call('admin/put', { exam: bad }, s.admin)).status, 400)
   assert.equal((await s.call('admin/put', { exam: { ...bad, published: false } }, s.admin)).status, 200)
 })
 
-test('shipped exams are valid, reach their university, and stay deleted', async () => {
+test('shipped exams: planted once, old copies gain explanations, edits and deletions stay', async () => {
   const s = setup(), post = async (app, name, b, t = '') => (await app(new Request('http://x/api/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + t }, body: JSON.stringify(b) }))).json()
   const make = () => createApp({ store: s.store, password: 'secret-pass', content })
   let app = make()
-  for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count, e.sample]), [['anatomyskeletal3', 40, false]])
-  assert.doesNotMatch(JSON.stringify((await post(app, 'exam', { id: 'anatomyskeletal3' })).exam), /[\u0600-\u06ff]/)
-  assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams[0].sample, true)
+  for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count]), [['anatomyskeletal3', 40]])
+  assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams.length, 0)
+  const { exam } = await post(app, 'exam', { id: 'anatomyskeletal3' })
+  assert.doesNotMatch(JSON.stringify(exam), /[\u0600-\u06ff]/)
+  const drawn = readFileSync(new URL('../public/scenes.js', import.meta.url), 'utf8')
+  for (const q of exam.questions) { assert.ok(q.why); assert.ok(new RegExp(`^  ${q.scene.split(':')[0]}(:|,)`, 'm').test(drawn), q.scene) }
+
+  // what the first release stored, with one question edited by the teacher, plus the old sample
+  const old = s.m.get('exam/anatomyskeletal3')
+  old.questions.forEach(q => { delete q.why; delete q.scene })
+  old.questions[1].text = 'edited'
+  s.m.set('site/content-anatomyskeletal3', { at: 1 })
+  s.m.set('site/seeded', { at: 1 })
+  for (const k of ['meta/', 'exam/']) s.m.set(k + 'sample123', { id: 'sample123', title: 'نموذج تجريبي: معلومات علمية عامة', sample: true, published: true, universities: [], questions: [], count: 10 })
+  app = make()
+  const now = (await post(app, 'exam', { id: 'anatomyskeletal3' })).exam.questions
+  assert.equal(now[0].scene, 'cartilage')
+  assert.deepEqual([now[1].text, now[1].scene], ['edited', ''])
+  assert.equal(s.m.has('meta/sample123'), false)
+
   const { token } = await post(app, 'login', { password: 'secret-pass' })
   await post(app, 'admin/remove', { id: 'anatomyskeletal3' }, token)
   app = make()
-  assert.equal((await post(app, 'exams', { uni: 'مدينة العلم' })).exams[0].sample, true)
+  assert.equal((await post(app, 'exams', { uni: 'مدينة العلم' })).exams.length, 0)
 })
