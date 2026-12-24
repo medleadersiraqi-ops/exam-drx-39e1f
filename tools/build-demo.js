@@ -6,7 +6,7 @@ const f = p => read(at(p), 'utf8')
 const safe = s => s.replace(/<\/script/gi, '<\\/script')
 const put = (h, a, b) => { if (!h.includes(a)) throw new Error('missing ' + a); return h.replace(a, () => b) }
 let h = f('public/index.html')
-h = put(h, '<title>قاعة الامتحان</title>', '<title>تجربة قاعة الامتحان</title>\n<meta name="claude:search" content="A working demo of an Arabic flash card quiz site. A student picks a university and answers its questions one card at a time; each card flips to show the right answer while the explanation writes itself in. No timer and no sign-up. Teachers log in to write or paste questions. Red and white like an optical answer sheet. Also: quiz app, flashcards, MCQ practice.">')
+h = put(h, '<title>قاعة الامتحان</title>', '<title>تجربة قاعة الامتحان</title>\n<meta name="claude:search" content="A working demo of an Arabic online exam site. A student picks a university, moves freely between its multiple choice questions, then finishes to see a score and a review of every answer. No timer and no sign-up. Teachers log in to write or paste questions. Red and white like an optical answer sheet. Also: quiz app, MCQ practice, mock exam.">')
 h = put(h, '<link rel="icon" href="icon.svg">\n', '')
 h = put(h, '<link rel="stylesheet" href="style.css">', `<style>${f('public/style.css')}</style>`)
 h = put(h, '<script src="app.js"></script>', `<script>

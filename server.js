@@ -5,6 +5,7 @@ import path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createApp } from './core.js'
+import { content } from './content.js'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(root, 'data'))
@@ -47,7 +48,7 @@ const store = {
   }
 }
 
-const app = createApp({ store, password })
+const app = createApp({ store, password, content })
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' }
 
 http.createServer(async (req, res) => {

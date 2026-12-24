@@ -1,7 +1,6 @@
 // The whole API as one Request -> Response function. It uses only web-standard
 // APIs, so it runs unchanged on Node, on Netlify Functions and inside the demo page.
-// Students answer card by card and see the explanation at once, so questions are sent
-// with their answers. There are no student accounts, attempts or grades.
+// This is for practice: the page marks the exam itself, so questions are sent with their answers. There are no student accounts, attempts or grades.
 
 const SESSION = 12 * 3600e3   // admin login lifetime
 
@@ -28,7 +27,7 @@ export function normUni(s) {
     .replace(/[\u064b-\u0652\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
     .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ')
-    .filter(w => !['جامعه', 'الجامعه', 'university', 'of', 'the'].includes(w))
+    .filter(w => !['جامعه', 'الجامعه', 'كليه', 'الكليه', 'university', 'college', 'of', 'the'].includes(w))
     .map(w => (w.length > 4 ? w.replace(/^ال/, '') : w)).join(' ')
 }
 
@@ -37,7 +36,6 @@ function cleanExam(e, old) {
     id: keepId(q.id) || newId(),
     text: text(q.text, 8000),
     image: /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(q.image) ? q.image : '',
-    why: text(q.why, 4000),
     multi: !!q.multi,
     options: (Array.isArray(q.options) ? q.options : []).slice(0, 8)
       .map(o => ({ text: text(o.text, 2000), ok: !!o.ok })).filter(o => o.text)
@@ -67,7 +65,7 @@ function cleanExam(e, old) {
 
 const summary = ({ questions, ...e }) => ({ ...e, count: questions.length })
 
-export function createApp({ store, password, seed = true }) {
+export function createApp({ store, password, seed = true, content = [] }) {
   const fails = new Map()
   let seeded
 
@@ -139,7 +137,12 @@ export function createApp({ store, password, seed = true }) {
     return !!password && password.length >= 8 && Number(exp) > Date.now() && sig === await hmac(password, 'admin:' + exp)
   }
 
-  async function plantSample() {
+  async function plant() {
+    for (const e of content) {
+      if (await store.get('site/content-' + e.id)) continue
+      await putExam(cleanExam(e, { id: e.id }))
+      await store.set('site/content-' + e.id, { at: Date.now() })
+    }
     if (await store.get('site/seeded')) return
     if (await store.setNew('site/seeded', { at: Date.now() })) await putExam({ ...cleanExam(SAMPLE), sample: true })
   }
@@ -150,7 +153,7 @@ export function createApp({ store, password, seed = true }) {
     })
     try {
       need(req.method === 'POST', 405, 'طلب غير صحيح')
-      if (seed) await (seeded ??= plantSample().catch(e => { seeded = null; throw e }))
+      if (seed) await (seeded ??= plant().catch(e => { seeded = null; throw e }))
       const name = new URL(req.url).pathname.replace(/^\/api\//, '')
       const isAdm = name.startsWith('admin/')
       const table = isAdm ? admin : open, fn = isAdm ? name.slice(6) : name
@@ -168,21 +171,21 @@ export function createApp({ store, password, seed = true }) {
   }
 }
 
-const mk = (t, options, right, why, multi = false) => ({
-  text: t, why, multi, options: options.map((x, i) => ({ text: x, ok: [right].flat().includes(i) }))
+const mk = (t, options, right, multi = false) => ({
+  text: t, multi, options: options.map((x, i) => ({ text: x, ok: [right].flat().includes(i) }))
 })
 const SAMPLE = {
   title: 'نموذج تجريبي: معلومات علمية عامة', universities: [], published: true,
   questions: [
-    mk('أي عضية في الخلية تنتج معظم جزيئات ATP؟', ['النواة', 'الميتوكوندريا', 'الرايبوسوم', 'جهاز كولجي'], 1, 'تحدث الفسفرة التأكسدية في الغشاء الداخلي للميتوكوندريا، ومنها يأتي معظم ATP.'),
-    mk('ما الرمز الكيميائي لعنصر الصوديوم؟', ['S', 'So', 'Na', 'N'], 2, 'الرمز Na مأخوذ من الاسم اللاتيني Natrium.'),
-    mk('ما وحدة قياس القوة في النظام الدولي؟', ['الجول', 'النيوتن', 'الواط', 'الباسكال'], 1, 'النيوتن يساوي كغم·م/ث². الجول للطاقة، والواط للقدرة، والباسكال للضغط.'),
-    mk('ما مشتقة الدالة f(x) = x³ ؟', ['x²', '3x', '3x²', 'x⁴ / 4'], 2, 'بقاعدة القوى: مشتقة xⁿ هي n·xⁿ⁻¹.'),
-    mk('Which data structure removes the most recently added item first?', ['Queue', 'Stack', 'Linked list', 'Hash table'], 1, 'A stack is last in, first out (LIFO).'),
-    mk('أي مما يأتي من الغازات النبيلة؟ اختر كل ما ينطبق.', ['الهيليوم', 'النيتروجين', 'النيون', 'الكلور'], [0, 2], 'الهيليوم والنيون من المجموعة 18. النيتروجين والكلور ليسا منها.', true),
-    mk('كم زوجاً من الكروموسومات في الخلية الجسمية الطبيعية للإنسان؟', ['22', '23', '24', '46'], 1, 'في الخلية 46 كروموسوماً، أي 23 زوجاً.'),
-    mk('تزداد سرعة الصوت عند انتقاله من الهواء إلى الماء.', ['صح', 'خطأ'], 0, 'سرعته نحو 340 م/ث في الهواء ونحو 1480 م/ث في الماء.'),
-    mk('إذا رُميت قطعة نقد عادلة مرتين، فما احتمال ظهور الصورة في المرتين؟', ['1/2', '1/3', '1/4', '3/4'], 2, 'الرميتان مستقلتان: 1/2 × 1/2 = 1/4.'),
-    mk('ما قيمة العدد الثنائي 1010 في النظام العشري؟', ['8', '10', '12', '20'], 1, '8 + 0 + 2 + 0 = 10.')
+    mk('أي عضية في الخلية تنتج معظم جزيئات ATP؟', ['النواة', 'الميتوكوندريا', 'الرايبوسوم', 'جهاز كولجي'], 1),
+    mk('ما الرمز الكيميائي لعنصر الصوديوم؟', ['S', 'So', 'Na', 'N'], 2),
+    mk('ما وحدة قياس القوة في النظام الدولي؟', ['الجول', 'النيوتن', 'الواط', 'الباسكال'], 1),
+    mk('ما مشتقة الدالة f(x) = x³ ؟', ['x²', '3x', '3x²', 'x⁴ / 4'], 2),
+    mk('Which data structure removes the most recently added item first?', ['Queue', 'Stack', 'Linked list', 'Hash table'], 1),
+    mk('أي مما يأتي من الغازات النبيلة؟ اختر كل ما ينطبق.', ['الهيليوم', 'النيتروجين', 'النيون', 'الكلور'], [0, 2], true),
+    mk('كم زوجاً من الكروموسومات في الخلية الجسمية الطبيعية للإنسان؟', ['22', '23', '24', '46'], 1),
+    mk('تزداد سرعة الصوت عند انتقاله من الهواء إلى الماء.', ['صح', 'خطأ'], 0),
+    mk('إذا رُميت قطعة نقد عادلة مرتين، فما احتمال ظهور الصورة في المرتين؟', ['1/2', '1/3', '1/4', '3/4'], 2),
+    mk('ما قيمة العدد الثنائي 1010 في النظام العشري؟', ['8', '10', '12', '20'], 1)
   ]
 }

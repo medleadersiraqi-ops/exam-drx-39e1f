@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createApp, normUni } from '../core.js'
+import { content } from '../content.js'
 
 function setup(password = 'secret-pass') {
   const m = new Map(), c = v => structuredClone(v)
@@ -16,7 +17,7 @@ function setup(password = 'secret-pass') {
   }
   return { m, call, store }
 }
-const q = { text: 'q1', why: 'because', options: [{ text: 'r', ok: true }, { text: 'w' }] }
+const q = { text: 'q1', options: [{ text: 'r', ok: true }, { text: 'w' }] }
 async function ready(over = {}) {
   const s = setup()
   s.admin = (await s.call('login', { password: 'secret-pass' })).token
@@ -33,12 +34,12 @@ test('university spellings match', () => {
   assert.equal(normUni('University of Baghdad'), 'baghdad')
 })
 
-test('an exam shows only to its university, and opens with explanations', async () => {
+test('an exam shows only to its university, and opens', async () => {
   const s = await ready()
   assert.equal((await s.call('exams', { uni: 'بغداد' })).exams.length, 1)
   assert.equal((await s.call('exams', { uni: 'البصرة' })).exams.length, 0)
   const { exam } = await s.call('exam', { id: s.exam.id })
-  assert.equal(exam.questions[0].why, 'because')
+  assert.equal(exam.questions.length, 2)
   assert.notEqual(exam.questions[0].id, exam.questions[1].id)
 })
 
@@ -69,4 +70,17 @@ test('an unfinished question blocks publishing only', async () => {
   const bad = { title: 'T', published: true, questions: [{ text: 'q', options: [{ text: 'a' }, { text: 'b' }] }] }
   assert.equal((await s.call('admin/put', { exam: bad }, s.admin)).status, 400)
   assert.equal((await s.call('admin/put', { exam: { ...bad, published: false } }, s.admin)).status, 200)
+})
+
+test('shipped exams are valid, reach their university, and stay deleted', async () => {
+  const s = setup(), post = async (app, name, b, t = '') => (await app(new Request('http://x/api/' + name, { method: 'POST', headers: { authorization: 'Bearer ' + t }, body: JSON.stringify(b) }))).json()
+  const make = () => createApp({ store: s.store, password: 'secret-pass', content })
+  let app = make()
+  for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count, e.sample]), [['anatomyskeletal3', 40, false]])
+  assert.doesNotMatch(JSON.stringify((await post(app, 'exam', { id: 'anatomyskeletal3' })).exam), /[\u0600-\u06ff]/)
+  assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams[0].sample, true)
+  const { token } = await post(app, 'login', { password: 'secret-pass' })
+  await post(app, 'admin/remove', { id: 'anatomyskeletal3' }, token)
+  app = make()
+  assert.equal((await post(app, 'exams', { uni: 'مدينة العلم' })).exams[0].sample, true)
 })

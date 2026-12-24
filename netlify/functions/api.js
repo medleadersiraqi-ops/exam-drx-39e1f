@@ -1,10 +1,11 @@
 // The same API as server.js, on Netlify Functions, with Netlify Blobs as the store.
 import { getStore } from '@netlify/blobs'
 import { createApp } from '../../core.js'
+import { content } from '../../content.js'
 
 let app
 export default async (req, context) => {
-  app ??= createApp({ store: blobStore(), password: process.env.ADMIN_PASSWORD })
+  app ??= createApp({ store: blobStore(), password: process.env.ADMIN_PASSWORD, content })
   return app(req, context.ip)
 }
 export const config = { path: '/api/*' }

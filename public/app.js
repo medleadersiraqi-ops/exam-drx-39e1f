@@ -24,10 +24,10 @@ async function api(name, body = {}) {
 }
 let toastT
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200) }
-function confirmBox(title, body, yes, no = 'رجوع') {
+function confirmBox(title, body, yes, no = 'رجوع', dir = 'rtl') {
   if (dlg.open) dlg.close()
   dlg.className = ''
-  dlg.innerHTML = `<form method="dialog" class="stackv"><h2>${esc(title)}</h2><div>${body}</div><div class="row"><button class="main" value="yes">${esc(yes)}</button><button value="">${esc(no)}</button></div></form>`
+  dlg.innerHTML = `<form method="dialog" class="stackv" dir="${dir}"><h2>${esc(title)}</h2><div>${body}</div><div class="row"><button class="main" value="yes">${esc(yes)}</button><button value="">${esc(no)}</button></div></form>`
   dlg.returnValue = ''
   dlg.showModal()
   return new Promise(r => dlg.addEventListener('close', () => r(dlg.returnValue === 'yes'), { once: true }))
@@ -38,16 +38,16 @@ const img = s => s ? `<img src="${esc(s)}" alt="صورة السؤال">` : ''
 
 let leaveView = () => {}
 function show(html) { leaveView(); leaveView = () => {}; if (dlg.open) dlg.close(); app.innerHTML = html; scrollTo(0, 0) }
-const top = (extra = '') => `<header class="top"><div class="wrap"><button class="brand" data-go="home"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>قاعة الامتحان</button><span class="grow"></span>${extra}</div></header>`
-const foot = () => `<footer class="foot"><div class="wrap row"><small class="grow">كل سؤال بطاقة: جاوب فتنقلب ويظهر الشرح.</small><button class="text" data-go="admin">دخول الأساتذة</button></div></footer>`
+const top = (extra = '', name = 'قاعة الامتحان') => `<header class="top"><div class="wrap"><button class="brand" data-go="home"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>${name}</button><span class="grow"></span>${extra}</div></header>`
+const foot = () => `<footer class="foot"><div class="wrap row"><small class="grow">تظهر النتيجة ومراجعة الأجوبة بعد إنهاء الامتحان.</small><button class="text" data-go="admin">دخول الأساتذة</button></div></footer>`
 function go(v) { if (v === 'admin') { if (location.hash !== '#admin') history.replaceState(null, '', '#admin'); adminHome() } else { if (location.hash) history.replaceState(null, '', location.pathname + location.search); home() } }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go) })
 
 // ---------- universities ----------
-const UNIS = `جامعة بغداد|baghdad;الجامعة المستنصرية|mustansiriyah;جامعة النهرين|nahrain;الجامعة التكنولوجية|technology;الجامعة العراقية|iraqia;جامعة البصرة|basrah basra;جامعة الموصل|mosul;جامعة الكوفة|kufa;جامعة بابل|babylon;جامعة كربلاء|kerbala karbala;جامعة القادسية|qadisiyah;جامعة ذي قار|thi qar dhi qar;جامعة ميسان|misan maysan;جامعة واسط|wasit;جامعة ديالى|diyala;جامعة الأنبار|anbar;جامعة الفلوجة|fallujah;جامعة تكريت|tikrit;جامعة سامراء|samarra;جامعة كركوك|kirkuk;جامعة المثنى|muthanna;جامعة سومر|sumer;جامعة نينوى|ninevah;جامعة تلعفر|telafer;جامعة الحمدانية|hamdaniya;جامعة القاسم الخضراء|qasim green;جامعة الكرخ للعلوم|karkh;جامعة ابن سينا للعلوم الطبية والصيدلانية|ibn sina;جامعة جابر بن حيان للعلوم الطبية والصيدلانية|jabir ibn hayyan;جامعة تكنولوجيا المعلومات والاتصالات|uoitc information technology;جامعة صلاح الدين|salahaddin erbil;جامعة هولير الطبية|hawler;جامعة السليمانية|sulaimani;جامعة دهوك|duhok;جامعة زاخو|zakho;جامعة كوية|koya;جامعة سوران|soran;جامعة حلبجة|halabja`
+const UNIS = `جامعة بغداد|baghdad;الجامعة المستنصرية|mustansiriyah;جامعة النهرين|nahrain;الجامعة التكنولوجية|technology;الجامعة العراقية|iraqia;جامعة البصرة|basrah basra;جامعة الموصل|mosul;جامعة الكوفة|kufa;جامعة بابل|babylon;جامعة كربلاء|kerbala karbala;جامعة القادسية|qadisiyah;جامعة ذي قار|thi qar dhi qar;جامعة ميسان|misan maysan;جامعة واسط|wasit;جامعة ديالى|diyala;جامعة الأنبار|anbar;جامعة الفلوجة|fallujah;جامعة تكريت|tikrit;جامعة سامراء|samarra;جامعة كركوك|kirkuk;جامعة المثنى|muthanna;جامعة مدينة العلم|madenat alelem madinat alilm;جامعة سومر|sumer;جامعة نينوى|ninevah;جامعة تلعفر|telafer;جامعة الحمدانية|hamdaniya;جامعة القاسم الخضراء|qasim green;جامعة الكرخ للعلوم|karkh;جامعة ابن سينا للعلوم الطبية والصيدلانية|ibn sina;جامعة جابر بن حيان للعلوم الطبية والصيدلانية|jabir ibn hayyan;جامعة تكنولوجيا المعلومات والاتصالات|uoitc information technology;جامعة صلاح الدين|salahaddin erbil;جامعة هولير الطبية|hawler;جامعة السليمانية|sulaimani;جامعة دهوك|duhok;جامعة زاخو|zakho;جامعة كوية|koya;جامعة سوران|soran;جامعة حلبجة|halabja`
   .split(';').map(s => { const [ar, en] = s.split('|'); return { ar, en } })
 const norm = s => String(s).toLowerCase().replace(/[\u064b-\u0652\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => !['جامعه', 'الجامعه', 'university', 'of', 'the'].includes(w)).map(w => w.length > 4 ? w.replace(/^ال/, '') : w).join(' ')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(w => !['جامعه', 'الجامعه', 'كليه', 'الكليه', 'university', 'college', 'of', 'the'].includes(w)).map(w => w.length > 4 ? w.replace(/^ال/, '') : w).join(' ')
 let known = UNIS.map(u => ({ ...u, n: norm(u.ar) }))
 function addKnown(list) { for (const ar of list) { const n = norm(ar); if (n && !known.some(k => k.n === n)) known.push({ ar, en: '', n }) } }
 function match(v) {
@@ -101,95 +101,73 @@ async function enter(uni) {
     app.querySelector('.found')?.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openExam(b.dataset.id, uni).catch(x => toast(x.message)) })
   } catch (e) { toast(e.message) } finally { entering = false }
 }
-async function openExam(id, uni) { cards((await api('exam', { id })).exam, uni) }
+async function openExam(id, uni) { examRoom((await api('exam', { id })).exam, uni) }
 
-// ---------- flash cards ----------
-const isRight = (q, p) => q.options.every((o, k) => o.ok === p.includes(k))
-// Only opacity is animated, on plain inline spans, so mixed Arabic and English keep their order.
-function ink(s) {
-  const w = s.split(/(\s+)/), step = Math.min(.07, 2.2 / w.length)
-  return w.map((x, i) => x.trim() ? `<span style="animation-delay:${(.55 + i * step).toFixed(2)}s">${esc(x)}</span>` : x).join('')
+// ---------- exam ----------
+const isRight = (q, p = []) => q.options.every((o, k) => o.ok === p.includes(k))
+// A set of questions with no Arabic in it gets English labels and runs left to right.
+const AR = {
+  dir: 'rtl', brand: 'قاعة الامتحان', prev: 'السابق', next: 'التالي', finish: 'إنهاء الامتحان', close: 'إغلاق', multi: 'اختر كل الأجوبة الصحيحة.', done: 'مجاب',
+  yours: 'جوابك', yoursOk: 'جوابك، صحيح', right: 'الجواب الصحيح', review: 'مراجعة الأجوبة', none: 'لم تجب عن هذا السؤال.', back: 'أكمل الحل',
+  all: 'أعد الامتحان', home: 'اختر جامعة أخرى', q: (i, n) => `السؤال ${i} من ${n}`, score: (g, n) => `جاوبت ${g} من ${n} صح`, blank: n => `أسئلة بلا جواب: ${n}`
 }
-function cards(E, uni) {
-  const key = 'cards:' + E.id, saved = ls.get(key) || {}, A = {}
-  for (const q of E.questions) { const p = saved.a?.[q.id]; if (Array.isArray(p) && p.length && p.every(k => q.options[k])) A[q.id] = p }
-  let Q = E.questions, i = Math.max(0, Q.findIndex(q => !A[q.id])), flipped = false
-  if (Q.every(q => A[q.id])) for (const k in A) delete A[k]
-  const store = () => ls.set(key, { a: A })
+const EN = {
+  dir: 'ltr', brand: 'Exam Hall', prev: 'Previous', next: 'Next', finish: 'Finish exam', close: 'Close', multi: 'Choose all correct answers.', done: 'answered',
+  yours: 'Your answer', yoursOk: 'Your answer, correct', right: 'Correct answer', review: 'Review your answers', none: 'You did not answer this question.', back: 'Keep going',
+  all: 'Retake the exam', home: 'Choose another university', q: (i, n) => `Question ${i} of ${n}`, score: (g, n) => `${g} of ${n} correct`, blank: n => `Unanswered questions: ${n}`
+}
+function examRoom(E, uni) {
+  const T = /[\u0600-\u06ff]/.test(E.title + JSON.stringify(E.questions)) ? AR : EN, attr = `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`
+  const Q = E.questions, key = 'exam:' + E.id, saved = ls.get(key) || {}
+  let A = {}, i
+  for (const q of Q) { const p = saved[q.id]; if (Array.isArray(p) && p.length && p.every(k => q.options[k])) A[q.id] = p }
 
-  function deck() {
-    show(`${top()}<main class="deck wrap"><div class="row"><h1 class="grow">${esc(E.title)}</h1><small>${esc(uni)}</small></div>
-    <div class="dots" id="dots"></div><div class="card" id="card"><div class="inner"><section class="face front" id="front"></section><section class="face back" id="back" aria-live="polite"></section></div></div>
-    <div class="row"><button id="prev">السابق</button><span class="grow"></span><button id="turn"></button><button class="main" id="next">التالي</button></div></main>`)
-    $('#dots').onclick = e => { const b = e.target.closest('button'); if (b) go2(+b.dataset.n) }
-    $('#prev').onclick = () => go2(i - 1)
-    $('#next').onclick = () => i === Q.length - 1 ? end() : go2(i + 1)
-    $('#turn').onclick = () => turn(!flipped)
-    $('#front').onclick = e => {
-      if (e.target.tagName === 'IMG') { dlg.className = 'pic'; dlg.innerHTML = `<form method="dialog">${img(Q[i].image)}<button>إغلاق</button></form>`; return dlg.showModal() }
-      if (e.target.closest('#check')) answer($$('#front input:checked').map(x => +x.value))
-    }
-    $('#front').onchange = () => { const p = $$('#front input:checked').map(x => +x.value); Q[i].multi ? $('#check').disabled = !p.length : answer(p) }
+  function room() {
+    i = Math.max(0, Q.findIndex(q => !A[q.id]))
+    show(`${top('', T.brand)}<main class="deck wrap" ${attr}><div class="row"><h1 class="grow">${esc(E.title)}</h1>${T === EN ? '' : `<small>${esc(uni)}</small>`}</div>
+    <div class="dots" id="dots"></div><section class="face" id="q"></section>
+    <div class="row"><button id="prev">${T.prev}</button><span class="grow"></span><button id="end">${T.finish}</button><button class="main" id="next">${T.next}</button></div></main>`)
+    $('#dots').onclick = e => { const b = e.target.closest('button'); if (b) jump(+b.dataset.n) }
+    $('#prev').onclick = () => jump(i - 1)
+    $('#next').onclick = () => jump(i + 1)
+    $('#end').onclick = finish
+    $('#q').onclick = e => { if (e.target.tagName === 'IMG') { dlg.className = 'pic'; dlg.innerHTML = `<form method="dialog">${img(Q[i].image)}<button>${T.close}</button></form>`; dlg.showModal() } }
+    $('#q').onchange = () => { const p = $$('#q input:checked').map(x => +x.value); p.length ? A[Q[i].id] = p : delete A[Q[i].id]; ls.set(key, A); bar() }
     document.addEventListener('keydown', keys)
     leaveView = () => document.removeEventListener('keydown', keys)
     draw()
   }
-  const go2 = n => { if (n >= 0 && n < Q.length) { i = n; draw(); scrollTo(0, 0) } }
+  const jump = n => { if (n >= 0 && n < Q.length) { i = n; draw(); scrollTo(0, 0) } }
   function bar() {
-    $('#dots').innerHTML = Q.map((q, n) => { const p = A[q.id], s = p && (isRight(q, p) ? 'ok' : 'no'); return `<button data-n="${n}" class="${s || ''}" aria-current="${n === i}" aria-label="السؤال ${n + 1}${s ? s === 'ok' ? '، صحيح' : '، خطأ' : ''}">${n + 1}</button>` }).join('')
+    const last = i === Q.length - 1
+    $('#dots').innerHTML = Q.map((q, n) => `<button data-n="${n}" class="${A[q.id] ? 'in' : ''}" aria-current="${n === i}" aria-label="${T.q(n + 1, Q.length)}${A[q.id] ? '. ' + T.done : ''}">${n + 1}</button>`).join('')
     $('#prev').disabled = !i
-    $('#next').textContent = i === Q.length - 1 ? 'النتيجة' : 'التالي'
-    $('#next').disabled = !A[Q[i].id]
-    $('#turn').hidden = !A[Q[i].id]
+    $('#next').hidden = last
+    $('#end').className = last || Q.every(q => A[q.id]) ? 'main' : ''
   }
   function draw() {
     const q = Q[i], p = A[q.id]
-    $('#card').className = 'card still'
-    $('#front').innerHTML = `<p class="small">السؤال ${i + 1} من ${Q.length}</p><div class="stem" id="stem" dir="auto">${esc(q.text)}</div>${img(q.image)}${q.multi ? '<p class="small">اختر كل الأجوبة الصحيحة.</p>' : ''}
-    <fieldset class="opts ${q.multi ? 'multi' : ''}" aria-labelledby="stem" ${p ? 'disabled' : ''}>${q.options.map((o, k) => `<label class="opt"><input type="${q.multi ? 'checkbox' : 'radio'}" name="o" id="o${k}" value="${k}" ${p?.includes(k) ? 'checked' : ''}><span class="bub">${L[k]}</span><span class="grow" dir="auto">${esc(o.text)}</span></label>`).join('')}</fieldset>
-    ${q.multi && !p ? '<div><button class="main" id="check" disabled>جاوب</button></div>' : ''}`
-    $('#back').innerHTML = ''
-    if (p) back()
-    face(!!p); bar()
-  }
-  function back() {
-    const q = Q[i], p = A[q.id], ok = isRight(q, p), line = k => `<p class="ans"><b class="bub">${L[k]}</b><span dir="auto">${esc(q.options[k].text)}</span></p>`
-    const right = q.options.flatMap((o, k) => o.ok ? [k] : [])
-    $('#back').className = 'face back ' + (ok ? 'ok' : 'no')
-    $('#back').innerHTML = `<h2>${ok ? 'إجابة صحيحة' : 'إجابة خاطئة'}</h2>${ok ? '' : `<div><p class="small">جوابك</p>${p.map(line).join('')}</div>`}<div><p class="small">${right.length > 1 ? 'الأجوبة الصحيحة' : 'الجواب الصحيح'}</p>${right.map(line).join('')}</div>${q.why ? `<div class="explain"><h3>الشرح</h3><p class="pre ink" dir="auto">${ink(q.why)}</p></div>` : ''}`
-  }
-  function face(b) {
-    flipped = b
-    $('#card').classList.toggle('flip', b)
-    $('#front').inert = b; $('#back').inert = !b
-    $('#turn').textContent = b ? 'ارجع للسؤال' : 'اعرض الشرح'
-  }
-  function turn(b) { $('#card').classList.remove('still'); void $('#card').offsetWidth; face(b) }
-  function answer(p) {
-    if (A[Q[i].id] || !p.length) return
-    A[Q[i].id] = p; store(); back(); bar(); turn(true)
-    $('#front fieldset').disabled = true; $('#check')?.remove()
-    $('#next').focus({ preventScroll: true })
-    if ($('#card').getBoundingClientRect().top < 0) $('#card').scrollIntoView({ block: 'start' })
+    $('#q').innerHTML = `<p class="small">${T.q(i + 1, Q.length)}</p><div class="stem" id="stem" dir="auto">${esc(q.text)}</div>${img(q.image)}${q.multi ? `<p class="small">${T.multi}</p>` : ''}
+    <fieldset class="opts ${q.multi ? 'multi' : ''}" aria-labelledby="stem">${q.options.map((o, k) => `<label class="opt"><input type="${q.multi ? 'checkbox' : 'radio'}" name="o" id="o${k}" value="${k}" ${p?.includes(k) ? 'checked' : ''}><span class="bub">${L[k]}</span><span class="grow" dir="auto">${esc(o.text)}</span></label>`).join('')}</fieldset>`
+    bar()
   }
   function keys(e) {
     if (dlg.open || e.ctrlKey || e.metaKey || e.altKey) return
-    const k = e.key.length === 1 ? Math.max(L.indexOf(e.key.toUpperCase()), Number(e.key) - 1 || (e.key === '1' ? 0 : -1)) : -1
-    if (k >= 0 && !A[Q[i].id] && Q[i].options[k]) $('#o' + k).click()
-    else if (e.key === 'ArrowLeft' && !$('#next').disabled && !e.target.matches('input')) $('#next').click()
-    else if (e.key === 'ArrowRight' && !e.target.matches('input')) go2(i - 1)
+    const k = e.key.length === 1 ? L.indexOf(e.key.toUpperCase()) : -1, fwd = T === EN ? 'ArrowRight' : 'ArrowLeft', bwd = T === EN ? 'ArrowLeft' : 'ArrowRight'
+    if (k >= 0 && Q[i].options[k]) $('#o' + k).click()
+    else if (e.key === fwd || e.key === bwd) { e.preventDefault(); jump(i + (e.key === fwd ? 1 : -1)) }
   }
-  function end() {
-    const left = Q.findIndex(q => !A[q.id])
-    if (left >= 0) { toast('بقيت أسئلة لم تجب عنها'); return go2(left) }
-    const bad = Q.filter(q => !isRight(q, A[q.id])), good = Q.length - bad.length
-    show(`${top()}<main><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>جاوبت ${good} من ${Q.length} صح</h1><p>${esc(E.title)}</p></div></div></section>
-    <section class="wrap page row">${bad.length ? `<button class="main" id="again">أعد الأخطاء فقط (${bad.length})</button>` : ''}<button id="all">أعد كل الأسئلة</button><button data-go="home">اختر جامعة أخرى</button></section></main>`)
-    const redo = list => { for (const q of list) delete A[q.id]; store(); Q = list; i = 0; deck() }
-    if (bad.length) $('#again').onclick = () => redo(bad)
-    $('#all').onclick = () => redo(E.questions)
+  async function finish() {
+    const blank = Q.filter(q => !A[q.id]).length
+    if (blank && !await confirmBox(`${T.finish}${T === EN ? '?' : '؟'}`, `<p>${T.blank(blank)}</p>`, T.finish, T.back, T.dir)) return
+    ls.del(key)
+    const good = Q.filter(q => isRight(q, A[q.id])).length
+    show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>${T.score(good, Q.length)}</h1><p>${esc(E.title)}</p></div></div></section>
+    <section class="wrap narrow page"><div class="row"><button class="main" id="all">${T.all}</button><button data-go="home">${T.home}</button></div><h2 style="margin-block:32px 14px">${T.review}</h2>
+    ${Q.map((q, n) => { const p = A[q.id] || []; return `<article class="rev"><h3>${T.q(n + 1, Q.length)}</h3><p class="pre" dir="auto">${esc(q.text)}</p>${img(q.image)}<div>${q.options.map((o, k) => { const m = p.includes(k); return `<div class="o ${o.ok ? 'right' : m ? 'wrong' : ''}"><b>${L[k]}</b><span dir="auto">${esc(o.text)}</span>${o.ok || m ? `<em>${o.ok ? (m ? T.yoursOk : T.right) : T.yours}</em>` : ''}</div>` }).join('')}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}</article>` }).join('')}</section></main>`)
+    $('#all').onclick = () => { A = {}; room() }
   }
-  deck()
+  room()
 }
 
 // ---------- admin ----------
@@ -229,7 +207,7 @@ function adminHome() {
 
 function editor(E) {
   let touched = false
-  const opt = () => ({ text: '', ok: false }), blank = () => ({ text: '', image: '', why: '', multi: false, options: [opt(), opt(), opt(), opt()] })
+  const opt = () => ({ text: '', ok: false }), blank = () => ({ text: '', image: '', multi: false, options: [opt(), opt(), opt(), opt()] })
   const fld = (k, label, attr = '', cls = '', help = '') => `<label class="${cls}" for="e-${k}">${label}<input id="e-${k}" data-k="${k}" value="${esc(E[k])}" ${attr}>${help && `<small>${help}</small>`}</label>`
   adminShell(`<main class="wrap page"><h1>${E.id ? 'تعديل الامتحان' : 'امتحان جديد'}</h1>
   <div id="ed"><section class="sec grid">${fld('title', 'عنوان الامتحان', 'maxlength="160"', 'w')}
@@ -243,8 +221,7 @@ function editor(E) {
   ${q.image ? `${img(q.image)}<div><button class="text" data-a="noimg">إزالة الصورة</button></div>` : ''}
   ${q.options.map((o, k) => `<div class="oe"><input type="${q.multi ? 'checkbox' : 'radio'}" name="r${i}" id="r${i}-${k}" data-ok="${k}" ${o.ok ? 'checked' : ''} aria-label="الخيار ${L[k]} صحيح"><b>${L[k]}</b><input id="t${i}-${k}" data-o="${k}" dir="auto" value="${esc(o.text)}" aria-label="نص الخيار ${L[k]}"></div>`).join('')}
   <small>حدد الدائرة بجانب الجواب الصحيح. الخيارات الفارغة لا تُحفظ.</small>
-  <div class="row">${q.options.length < 8 ? '<button data-a="opt">أضف خياراً</button>' : ''}<label class="btn check" for="i${i}" style="cursor:pointer">${q.image ? 'غيّر الصورة' : 'أضف صورة'}<input type="file" id="i${i}" accept="image/*" data-img hidden></label><label class="check" for="m${i}"><input type="checkbox" id="m${i}" data-multi ${q.multi ? 'checked' : ''}>أكثر من جواب صحيح</label></div>
-  <label for="w${i}">الشرح الذي يظهر على ظهر البطاقة<textarea id="w${i}" data-f="why" rows="2" dir="auto">${esc(q.why)}</textarea></label></article>`
+  <div class="row">${q.options.length < 8 ? '<button data-a="opt">أضف خياراً</button>' : ''}<label class="btn check" for="i${i}" style="cursor:pointer">${q.image ? 'غيّر الصورة' : 'أضف صورة'}<input type="file" id="i${i}" accept="image/*" data-img hidden></label><label class="check" for="m${i}"><input type="checkbox" id="m${i}" data-multi ${q.multi ? 'checked' : ''}>أكثر من جواب صحيح</label></div></article>`
   const drawQ = () => { $('#qs').innerHTML = E.questions.map(qHtml).join(''); $('#qn').textContent = `الأسئلة: ${E.questions.length}` }
   const one = i => { $(`[data-q="${i}"]`).outerHTML = qHtml(E.questions[i], i) }
 
@@ -286,8 +263,7 @@ function editor(E) {
     dlg.innerHTML = `<form method="dialog" class="stackv"><h2>لصق أسئلة من نص</h2><p class="small">كل خيار في سطر، والجواب في سطر بعده:</p><pre class="why" dir="ltr" style="margin:0;font-size:14px;white-space:pre-wrap">1. What is 2 + 2?
 A) 3
 B) 4
-Answer: B
-Explanation: 2 + 2 = 4</pre><p class="small">تصلح أيضاً: أ) ب) ج) د) مع «الجواب:» و«الشرح:»، أو نجمة * قبل الخيار الصحيح.</p><label for="bulk">الأسئلة<textarea id="bulk" rows="9" dir="auto"></textarea></label><div class="row"><button class="main" value="yes">أضف الأسئلة</button><button value="">رجوع</button></div></form>`
+Answer: B</pre><p class="small">تصلح أيضاً: أ) ب) ج) د) مع «الجواب:»، أو نجمة * قبل الخيار الصحيح.</p><label for="bulk">الأسئلة<textarea id="bulk" rows="9" dir="auto"></textarea></label><div class="row"><button class="main" value="yes">أضف الأسئلة</button><button value="">رجوع</button></div></form>`
     dlg.returnValue = ''; dlg.showModal()
     dlg.addEventListener('close', () => {
       if (dlg.returnValue !== 'yes') return
@@ -319,7 +295,7 @@ function parse(src) {
   const AR = 'أبجدهوزح', idx = c => { c = c.toUpperCase().replace('ا', 'أ'); return L.includes(c) ? L.indexOf(c) : AR.indexOf(c) }
   const out = []
   let q = null, last = null
-  const fresh = t => { q = { text: t, options: [], why: '' }; out.push(q); last = 'text' }
+  const fresh = t => { q = { text: t, options: [] }; out.push(q); last = 'text' }
   for (const raw of src.split(/\r?\n/)) {
     const s = raw.trim(); let m
     if (!s) { if (q?.options.length) last = 'gap'; continue }
@@ -328,13 +304,13 @@ function parse(src) {
       if (found.length) q.options.forEach((o, k) => { o.ok = found.includes(k) })
       last = 'done'; continue
     }
-    if (q?.options.length && (m = /^(?:explanation|الشرح|التوضيح)\s*[:：\-]\s*(.*)$/i.exec(s))) { q.why = m[1]; last = 'why'; continue }
+    if (q?.options.length && (m = /^(?:explanation|الشرح|التوضيح)\s*[:：\-]\s*(.*)$/i.exec(s))) { last = 'why'; continue } // explanations are not used
     if (q && (m = /^(\*?)\s*\(?([A-Ha-hأابجدهوزح])ـ?\s*[).\-:]\s*(\*?)\s*(.+?)\s*(\*?)$/.exec(s)) && idx(m[2]) === q.options.length) {
       q.options.push({ text: m[4], ok: !!(m[1] || m[3] || m[5]) }); last = 'opt'; continue
     }
     const numbered = /^(?:س|Q|سؤال)?\s*[\d٠-٩]+\s*[).:\-–]\s*(.+)$/i.exec(s)
     if (!q || (numbered && q.options.length) || last === 'gap' || last === 'done') { fresh(numbered ? numbered[1] : s); continue }
-    if (last === 'why') q.why += '\n' + s
+    if (last === 'why') continue
     else if (last === 'opt') q.options.at(-1).text += ' ' + s
     else q.text += '\n' + s
   }
