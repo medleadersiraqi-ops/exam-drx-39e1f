@@ -138,7 +138,7 @@ Object.assign(S, {
   slope: arg => { const f = arg === 'mu', yl = f ? 'm' : 'I', xl = f ? 'M' : 'V'; return axes(50, 220, 220, 170, yl, xl) + line('M50 220L250 80', C, 5, .3, 1.2) + [1, 2, 3, 4].map(i => g(`<circle cx="${50 + i * 46}" cy="${220 - i * 32.2}" r="6" fill="${W}"/>`, an('pop', .4 + i * .2, .3))).join('') + line('M96 187.800H234', Y, 4, 1.5, .5) + line('M234 187.800V91.200', H, 4, 1.900, .5) + t(166, 208, 'Δ' + xl, { f: Y, d: 1.7 }) + t(242, 146, 'Δ' + yl, { a: 'start', f: H, d: 2.1 }) + (f ? t(300, 92, 'slope = Δm / ΔM', { a: 'start', d: 2.300, z: 19 }) + big(376, 146, '= μ_{k}', 2.8, H, 36) : t(306, 80, 'slope = I / V', { a: 'start', d: 2.300, z: 19 }) + t(306, 114, '= 1 / R', { a: 'start', d: 2.700, z: 19 }) + t(306, 164, 'R = 1 / slope', { a: 'start', d: 3.1, z: 24, w: 700, f: H })) },
   fcalc: arg => arg === 'slider' ? ln('M0 150H236', G, 4) + `<circle cx="244" cy="136" r="14" fill="${M}" stroke="${G}" stroke-width="3"/>` + ln('M128 122H244', W, 3) + g(box(30, 92, 96, 56, '500 g'), `style="--x:0px;animation:s-slide 4s .3s linear infinite alternate"`) + g(ln('M258 60V170', W, 3) + `<rect x="230" y="170" width="56" height="34" rx="4" fill="${Y}"/><text x="258" y="193" fill="${D}" font-size="16" font-weight="700" text-anchor="middle">150 g</text>`, `style="animation:s-hang 4s .3s linear infinite alternate"`) + `<rect x="244" y="50" width="28" height="74" fill="${D}"/><circle cx="244" cy="136" r="14" fill="${M}" stroke="${G}" stroke-width="3"/>` + t(100, 60, 'constant speed', { f: G, z: 16 }) + steps(318, 90, ['μ_{k} = m / M', '= 150 / 500', '= 0.3'])
     : floor(180, 0, 250) + box(70, 110, 100, 70) + arrow(120, 110, 120, 44, C, .2, 6) + arrow(66, 170, 14, 170, H, .6, 6) + (arg === 'mu' ? t(136, 64, '50 N', { a: 'start', f: C, z: 20, w: 700, d: .4 }) + t(14, 150, '20 N', { a: 'start', f: H, z: 18, w: 700, d: .8 }) + steps(290, 90, ['μ = F / F_{N}', '= 20 / 50', '= 0.4']) : t(136, 64, '100 N', { a: 'start', f: C, z: 20, w: 700, d: .4 }) + t(14, 150, 'F_{k} = ?', { a: 'start', f: H, z: 16, w: 700, d: .8 }) + t(120, 228, 'μ_{k} = 0.3', { d: .6 }) + steps(290, 90, ['F_{k} = μ_{k} F_{N}', '= 0.3 × 100', '= 30 N'])),
-  twice: () => floor(180, 0, 220) + floor(180, 260, 480) + box(90, 130, 80, 50) + arrow(84, 172, 44, 172, H, .3, 6) + t(64, 156, 'F', { f: H, d: .5, z: 20, w: 700 }) + t(130, 112, 'F_{N}', { f: C, d: .3, z: 20, w: 700 }) + box(374, 130, 80, 50) + g(box(374, 78, 80, 50), from(0, -70, 1, .7)) + arrow(368, 172, 286, 172, H, 1.8, 6) + t(326, 156, '2F', { f: H, d: 2, z: 20, w: 700 }) + t(414, 62, '2F_{N}', { f: C, d: 1.5, z: 20, w: 700 }) + t(130, 238, 'μ = F / F_{N}', { d: .8, z: 19 }) + t(368, 238, 'μ = 2F / 2F_{N}: same', { d: 2.4, z: 19, f: Y }),
+  twice: () => floor(180, 0, 220) + floor(180, 260, 480) + box(90, 130, 80, 50) + arrow(84, 172, 44, 172, H, .3, 6) + t(64, 156, 'F', { f: H, d: .5, z: 20, w: 700 }) + t(130, 112, 'F_{N}', { f: C, d: .3, z: 20, w: 700 }) + box(374, 130, 80, 50) + g(box(374, 78, 80, 50), from(0, -70, 1, .7)) + arrow(368, 172, 286, 172, H, 1.8, 6) + t(326, 156, '2F', { f: H, d: 2, z: 20, w: 700 }) + t(414, 62, '2F_{N}', { f: C, d: 1.5, z: 20, w: 700 }) + t(130, 238, 'μ = F / F_{N}', { d: .8, z: 19 }) + t(368, 232, 'μ = 2F / 2F_{N}', { d: 2.4, z: 19, f: Y }) + t(368, 258, 'same value', { d: 2.7, f: Y }),
   ohm: arg => arg === 'law' ? g(`<path d="M130 40L230 210H30Z" fill="#26303c" stroke="${G}" stroke-width="4" stroke-linejoin="round"/>${ln('M80 130H180M130 130V210', G, 4)}`, an('in')) + [[130, 112, 'V', H], [92, 188, 'I', Y], [166, 188, 'R', C]].map(([x, y, s, c], i) => big(x, y, s, .4 + i * .3, c, 40)).join('') + big(360, 104, 'V = I × R', 1.5, H, 38) + t(360, 150, 'I = V / R', { d: 2.1, f: G, z: 21 }) + t(360, 182, 'R = V / I', { d: 2.4, f: G, z: 21 })
     : [['Voltage', 'V', 'volt (V)', W], ['Current', 'I', 'ampere (A)', W], ['Resistance', 'R', 'ohm (Ω)', H]].map(([a, b, c, f], i) => t(50, 66 + i * 62, a, { a: 'start', d: .2 + i * .6, f, z: 22 }) + t(230, 66 + i * 62, b, { d: .3 + i * .6, f, z: 24, w: 700 }) + t(300, 66 + i * 62, c, { a: 'start', d: .4 + i * .6, f, z: 22, w: i === 2 ? 700 : 500 }) + (i < 2 ? ln(`M40 ${88 + i * 62}H440`, M, 1.500) : '')).join('') + zig(180, 236, 120, H),
   charge: () => `<rect x="0" y="86" width="480" height="84" fill="#26303c"/>` + ln('M0 86H480M0 170H480', E, 5) + dots('M-26 108H500', Y, 1.6, 16) + dots('M-13 130H500', Y, 1.6, 16) + dots('M-26 151H500', Y, 1.6, 16) + ln('M240 70V186', H, 4, 'stroke-dasharray="8 8"') + t(240, 54, 'Count the charge passing here each second', { f: H, d: .4 }) + big(240, 226, 'Current = charge / time', 1.2, W, 24) + t(240, 254, 'a rate of flow', { d: 1.8, f: G }),
@@ -258,10 +258,23 @@ Object.assign(S, {
 
 window.scene = name => {
   const [k, arg] = String(name || '').split(':')
-  return Object.hasOwn(S, k) ? `<svg viewBox="0 0 480 270" role="img" aria-hidden="true" font-family="inherit">${S[k](arg)}</svg>` : ''
+  if (!Object.hasOwn(S, k)) return ''
+  // \u2068 and \u2069 isolate each label, so Arabic and symbols keep their order in a left-to-right drawing.
+  const ar = S[k](arg).replace(/>([^<>]+)<\/text>/g, (all, s) => { const a = SCENE_AR[k + '|' + s] ?? SCENE_AR[s]; return a ? `>\u2068${a}\u2069</text>` : all })
+  return `<svg viewBox="0 0 480 270" direction="ltr" style="direction:ltr" role="img" aria-hidden="true" font-family="inherit">${ar}</svg>`
 }
 // Counts numbers up; everything else moves by CSS.
 window.playScene = el => {
+  // Lines of one Arabic paragraph share their right edge.
+  let block = []
+  const flush = () => { if (block.length > 1) { const x = +block[0].getAttribute('x') + Math.max(...block.map(t => t.getComputedTextLength())); block.forEach(t => { t.setAttribute('x', x); t.setAttribute('text-anchor', 'end') }) } block = [] }
+  for (const t of el.querySelectorAll('text')) {
+    if (t.getAttribute('text-anchor') !== 'start' || !/[\u0600-\u06ff]/.test(t.textContent)) continue
+    const p = block.at(-1), gap = p ? t.getAttribute('y') - p.getAttribute('y') : 0
+    if (p && (p.getAttribute('x') !== t.getAttribute('x') || gap < 1 || gap > 34)) flush()
+    block.push(t)
+  }
+  flush()
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return el.querySelectorAll('.smil').forEach(x => x.remove())
   el.querySelectorAll('[data-count]').forEach(t => {
     const n = +t.dataset.count, wait = parseFloat(t.style.animationDelay) * 1000 || 0, t0 = performance.now() + wait

@@ -151,7 +151,7 @@ export function createApp({ store, password, content = [] }) {
       if (!done) await putExam(cleanExam(e, { id: e.id }))
       else if (mine) {
         const by = new Map(e.questions.map(q => [q.text, q]))
-        for (const q of mine.questions) { const n = by.get(q.text); q.why ||= n?.why ?? ''; q.scene ||= n?.scene ?? '' }
+        for (const q of mine.questions) { const n = by.get(q.text); if (n?.why && !/[\u0600-\u06ff]/.test(q.why)) q.why = n.why; q.scene ||= n?.scene ?? '' }
         if (e.was) mine.universities = mine.universities.map(u => normUni(u) === normUni(e.was) ? e.universities[0] : u)
         await putExam(mine)
       }

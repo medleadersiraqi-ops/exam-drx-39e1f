@@ -81,7 +81,7 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams.length, 0)
   assert.deepEqual((await post(app, 'exams', { uni: 'اشور' })).exams.map(e => e.count).sort(), [20, 20, 70])
   const { exam } = await post(app, 'exam', { id: 'anatomyskeletal3' })
-  assert.doesNotMatch(JSON.stringify(exam), /[\u0600-\u06ff]/)
+  assert.doesNotMatch(JSON.stringify(exam.questions.map(q => [q.text, q.options])), /[\u0600-\u06ff]/)
   const drawn = readFileSync(new URL('../public/scenes.js', import.meta.url), 'utf8')
   for (const q of content.flatMap(e => e.questions)) { assert.equal(q.options.filter(o => o.ok).length, 1); assert.ok(q.why); assert.ok(new RegExp(`^  ${q.scene.split(':')[0]}(:|,)`, 'm').test(drawn), q.scene) }
 
@@ -89,6 +89,8 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   const old = s.m.get('exam/anatomyskeletal3')
   old.questions.forEach(q => { delete q.why; delete q.scene })
   old.questions[1].text = 'edited'
+  old.questions[2].why = 'English'
+  old.questions[3].why = 'شرح الأستاذ'
   s.m.set('site/content-anatomyskeletal3', { at: 1 })
   s.m.set('site/seeded', { at: 1 })
   for (const k of ['meta/', 'exam/']) s.m.set(k + 'sample123', { id: 'sample123', title: 'نموذج تجريبي: معلومات علمية عامة', sample: true, published: true, universities: [], questions: [], count: 10 })
@@ -97,6 +99,8 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   app = make()
   const now = (await post(app, 'exam', { id: 'anatomyskeletal3' })).exam.questions
   assert.equal(now[0].scene, 'cartilage')
+  assert.match(now[2].why, /الهيكل/)
+  assert.equal(now[3].why, 'شرح الأستاذ')
   assert.deepEqual(s.m.get('meta/physicsohm3').universities, ['جامعة آشور', 'جامعة بابل'])
   assert.deepEqual([now[1].text, now[1].scene], ['edited', ''])
   assert.equal(s.m.has('meta/sample123'), false)
@@ -105,4 +109,17 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   await post(app, 'admin/remove', { id: 'anatomyskeletal3' }, token)
   app = make()
   assert.equal((await post(app, 'exams', { uni: 'مدينة العلم' })).exams.length, 0)
+})
+
+test('every label in the drawings is in Arabic', () => {
+  globalThis.window = globalThis
+  for (const f of ['scenes-ar.js', 'scenes.js']) (0, eval)(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'))
+  const latin = /^(anti-[AB]|Anti-A,?B?|max|homeo|stasis|GH|PRL|TSH|ACTH|FSH|LH|Na|Ca|Cl|Rh D)$/i
+  for (const e of content) for (const q of e.questions) {
+    assert.match(q.why, /[\u0600-\u06ff]/)
+    for (const [, s] of scene(q.scene).matchAll(/<text[^>]*>(.*?)<\/text>/g)) {
+      const words = s.replace(/<[^>]+>/g, '').replace(/&gt;|[⁺⁻²]/g, '')
+      if (/[A-Za-z]{2}/.test(words) && !/[\u0600-\u06ff]/.test(words) && (!/^[=μF\d]|^[VIR] =/.test(words) || /[a-z]{4}/.test(words)) && !latin.test(words.trim())) assert.fail(q.scene + ': ' + words)
+    }
+  }
 })
