@@ -79,7 +79,7 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   let app = make()
   for (const uni of ['مدينة العلم', 'كلية مدينة العلم الجامعة']) assert.deepEqual((await post(app, 'exams', { uni })).exams.map(e => [e.id, e.count]), [['anatomyskeletal3', 40]])
   assert.equal((await post(app, 'exams', { uni: 'بغداد' })).exams.length, 0)
-  assert.deepEqual((await post(app, 'exams', { uni: 'اشور' })).exams.map(e => e.count), [20, 20])
+  assert.deepEqual((await post(app, 'exams', { uni: 'اشور' })).exams.map(e => e.count).sort(), [20, 20, 70])
   const { exam } = await post(app, 'exam', { id: 'anatomyskeletal3' })
   assert.doesNotMatch(JSON.stringify(exam), /[\u0600-\u06ff]/)
   const drawn = readFileSync(new URL('../public/scenes.js', import.meta.url), 'utf8')

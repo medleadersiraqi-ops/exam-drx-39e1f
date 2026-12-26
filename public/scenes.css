@@ -36,6 +36,28 @@
 .stage svg [style*=s-pop],.stage svg [style*=s-widen],.stage svg [style*=s-ring],.stage svg [style*=s-beat]{transform-box:fill-box!important;transform-origin:center}
 .stage svg [style*=s-stretch]{transform-box:fill-box!important;transform-origin:left}
 .stage svg [style*=s-tall]{transform-box:fill-box!important}
+@keyframes s-swing2{0%,100%{transform:translateY(-22px)}50%{transform:translateY(34px)}}
+@keyframes s-bleed{to{transform:translateY(-90px);opacity:0}}
+@keyframes s-cross{to{transform:translateX(560px)}}
+@keyframes s-zip{0%{transform:none}30%{transform:translate(100px,0)}45%{transform:translate(158px,54px)}60%{transform:translate(206px,54px)}72%{transform:translate(260px,0)}100%{transform:translate(364px,0)}}
+@keyframes s-squash{50%{transform:scale(.9,1.12)}}
+@keyframes s-out{from{opacity:0;transform:none}30%{opacity:1}to{opacity:0;transform:translate(92px,20px)}}
+@keyframes s-into{from{opacity:0;transform:translateX(30px)}30%{opacity:1}to{opacity:0;transform:translate(-90px,0)}}
+@keyframes s-grow{from{transform:scaleY(.3)}}
+@keyframes s-fall{to{transform:scaleY(.45)}}
+@keyframes s-epi{0%{transform:none;opacity:0}15%{opacity:1}35%{transform:translate(66px,30px)}65%{transform:translate(76px,86px)}100%{transform:translate(44px,146px);opacity:0}}
+@keyframes s-drop{from{opacity:0;transform:none}25%{opacity:1}to{opacity:0;transform:translateY(62px)}}
+@keyframes s-stop{0%{transform:none}60%,80%{transform:translateX(176px);opacity:1}100%{transform:translateX(176px);opacity:0}}
+@keyframes s-glowpulse{50%{opacity:.7}}
+@keyframes s-sway{50%{transform:translate(12px,0)}}
+@keyframes s-gap{from{opacity:0}30%{opacity:1}to{opacity:0;transform:translateX(42px)}}
+@keyframes s-climb{from{transform:none}70%,100%{transform:translate(24px,-70px)}}
+@keyframes s-sink{50%{transform:translateY(14px)}}
+@keyframes s-narrow{from{transform:scale(2.6)}}
+@keyframes s-through{from{opacity:0;transform:none}20%{opacity:1}to{opacity:0;transform:translateY(176px)}}
+@keyframes s-bump{50%{transform:translateY(32px)}}
+@keyframes s-bend{50%{transform:rotate(-9deg)}}
+.stage svg [style*=s-squash]{transform-box:fill-box!important;transform-origin:center}
 /* For questions that have an explanation but no drawing. */
 .swap{padding:34px 24px;display:grid;gap:14px;justify-items:center;text-align:center;color:#fff;font-size:18px}
 .swap s{color:#aab3bf;text-decoration:none;background:linear-gradient(#ff6f86,#ff6f86) center/100% 2px no-repeat;animation:sw-cut .6s .3s both}
