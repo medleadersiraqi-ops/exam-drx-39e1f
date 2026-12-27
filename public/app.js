@@ -109,7 +109,7 @@ function explain(el, q, p, T) {
 const optRow = (q, p, T) => q.options.map((o, k) => { const m = p.includes(k); return `<div class="o ${o.ok ? 'right' : m ? 'wrong' : ''}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${rich(o.text)}</span>${o.ok || m ? `<em>${o.ok ? (m ? T.yoursOk : T.right) : T.yours}</em>` : ''}</div>` }).join('')
 
 function examRoom(E, uni) {
-  const T = /[\u0600-\u06ff]/.test(E.title + JSON.stringify(E.questions.map(q => [q.text, q.options]))) ? AR : EN, attr = `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`
+  const T = /[\u0600-\u06ff]/.test(JSON.stringify(E.questions.map(q => [q.text, q.options]))) ? AR : EN, attr = `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`
   const Q = E.questions, key = 'exam:' + E.id, saved = ls.get(key) || {}
   let A = {}, i
   for (const q of Q) { const p = saved[q.id]; if (Array.isArray(p) && p.length && p.every(k => q.options[k])) A[q.id] = p }
@@ -117,7 +117,7 @@ function examRoom(E, uni) {
   function room() {
     i = Math.max(0, Q.findIndex(q => !A[q.id]))
     show(`${top(`<button id="end" class="quiet">${T.finish}</button>`, T.brand)}<div class="prog" aria-hidden="true"><i id="bar"></i></div>
-    <main class="wrap room" ${attr}><div class="work"><p class="small">${esc(E.title)}</p><section id="q"></section><section id="why" class="whybox" aria-live="polite" hidden></section>
+    <main class="wrap room" ${attr}><div class="work"><p class="small"><bdi>${esc(E.title)}</bdi></p><section id="q"></section><section id="why" class="whybox" aria-live="polite" hidden></section>
     <nav class="row nav"><button id="prev">${T.prev}</button><span class="grow"></span><button class="main" id="next"></button></nav></div>
     <aside><h2>${T.map}</h2><div class="dots" id="dots"></div><dl id="sum"></dl></aside></main>`)
     app.firstElementChild.dir = T.dir
@@ -170,7 +170,7 @@ function examRoom(E, uni) {
     if (blank && !await confirmBox(`${T.finish}${T === EN ? '?' : '؟'}`, `<p>${T.blank(blank)}</p>`, T.finish, T.back, T.dir)) return
     ls.del(key)
     const bad = Q.filter(q => !isRight(q, A[q.id])), good = Q.length - bad.length
-    show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>${T.score(good, Q.length)}</h1><p>${esc(E.title)}</p><div class="row"><button class="main" id="all">${T.all}</button><button data-go="home" class="quiet">${T.home}</button></div></div></div></section>
+    show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>${T.score(good, Q.length)}</h1><p><bdi>${esc(E.title)}</bdi></p><div class="row"><button class="main" id="all">${T.all}</button><button data-go="home" class="quiet">${T.home}</button></div></div></div></section>
     <section class="wrap narrow page">${bad.length ? `<h2>${T.review}</h2>${bad.map((q, n) => { const p = A[q.id] || []; return `<article class="rev"><h3>${T.q(Q.indexOf(q) + 1, Q.length)}</h3><p class="pre" dir="auto">${rich(q.text)}</p>${img(q.image)}<div class="opts done">${optRow(q, p, T)}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}${canExplain(q) ? `<div><button data-why="${n}">${/[\u0600-\u06ff]/.test(q.why || '') ? AR.showWhy : T.showWhy}</button></div><section class="whybox" hidden></section>` : ''}</article>` }).join('')}` : `<h2>${T.perfect}</h2>`}</section></main>`)
     app.firstElementChild.dir = T.dir
     $('#all').onclick = () => { A = {}; room() }
