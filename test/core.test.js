@@ -40,6 +40,7 @@ test('an exam shows only to its university, and opens', async () => {
   assert.equal((await s.call('exams', { uni: 'بغداد' })).exams.length, 1)
   assert.equal((await s.call('exams', { uni: 'البصرة' })).exams.length, 0)
   const { exam } = await s.call('exam', { id: s.exam.id })
+  assert.ok(exam.universities.length, 'the result page links back to the university')
   assert.equal(exam.questions.length, 2)
   assert.notEqual(exam.questions[0].id, exam.questions[1].id)
 })

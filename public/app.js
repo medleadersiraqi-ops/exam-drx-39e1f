@@ -8,17 +8,28 @@ const L = 'ABCDEFGH'
 // ---------- plumbing ----------
 const ls = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } },
   del(k) { try { localStorage.removeItem(k) } catch {} }
 }
 async function api(name, body = {}) {
   const init = { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (ls.get('admin') || '') }, body: JSON.stringify(body) }
   let r
-  try { r = await fetch('/api/' + name, init) }
+  try { r = await fetch('/api/' + name, { ...init, signal: AbortSignal.timeout?.(name.startsWith('admin/') ? 60000 : 20000) }) }
   catch { throw Object.assign(new Error('لا يوجد اتصال بالإنترنت'), { status: 0 }) }
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw Object.assign(new Error(d.error || (r.status === 413 ? 'حجم البيانات كبير جداً' : 'حدث خطأ في الخادم')), { status: r.status })
   return d
+}
+// What students read is also kept on the device, so a weak connection does not stop an exam.
+const kept = (name, body) => `net:${name}:${body.id || norm(body.uni || '')}`
+async function read(name, body = {}) {
+  try { const d = await api(name, body); ls.set(kept(name, body), d); return d }
+  catch (e) {
+    if (e.status === 404) { ls.del(kept(name, body)); if (ls.get('last')?.id === body.id) ls.del('last') }
+    const old = (e.status === 0 || e.status >= 500) && ls.get(kept(name, body))
+    if (old) return old
+    throw e
+  }
 }
 let toastT
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200) }
@@ -34,11 +45,13 @@ const plural = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n % 1
 const nQ = n => plural(n, 'سؤال واحد', 'سؤالان', 'أسئلة', 'سؤالاً')
 const img = s => s ? `<img src="${esc(s)}" alt="صورة السؤال">` : ''
 
-let leaveView = () => {}
-function show(html) { leaveView(); leaveView = () => {}; if (dlg.open) dlg.close(); app.innerHTML = html; scrollTo(0, 0) }
+let leaveView = () => {}, unsaved = () => false
+function show(html) { leaveView(); leaveView = () => {}; unsaved = () => false; if (dlg.open) dlg.close(); app.innerHTML = html; scrollTo(0, 0) }
 const top = (extra = '', name = 'قاعة الامتحان') => `<header class="top"><div class="wrap"><button class="brand" data-go="home"><i aria-hidden="true"><b></b><b></b><b></b><b></b></i>${name}</button><span class="grow"></span>${extra}</div></header>`
-const foot = () => `<footer class="foot"><div class="wrap row"><small class="grow">قاعة الامتحان</small><button class="text" data-go="admin">دخول الأساتذة</button></div></footer>`
-function go(v) { if (v === 'admin') { if (location.hash !== '#admin') history.replaceState(null, '', '#admin'); adminHome() } else { if (location.hash) history.replaceState(null, '', location.pathname + location.search); home() } }
+const foot = () => `<footer class="foot"><div class="wrap row"><small class="grow">أجوبتك ونتائجك محفوظة على هذا الجهاز فقط.</small><button class="text" data-go="admin">دخول الأساتذة</button></div></footer>`
+// Every screen has its own address, so the phone's back button, refresh and shared links work.
+const uniUrl = u => '#/u/' + encodeURIComponent(u), examUrl = (id, part = '') => `#/e/${id}${part && '/' + part}`
+const go = (v, swap) => { const h = v === 'home' ? '#/' : v === 'admin' ? '#admin' : v; if (location.hash === h) route(); else if (swap) { history.replaceState(null, '', h); route() } else location.hash = h }
 document.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go) })
 
 // ---------- universities ----------
@@ -50,35 +63,60 @@ let known = [] // names from published exams, offered to the teacher while typin
 const nE = n => plural(n, 'امتحان واحد', 'امتحانان', 'امتحانات', 'امتحاناً')
 // Rows of answer bubbles, a few of them marked.
 const art = () => `<svg viewBox="0 0 520 300" aria-hidden="true">${Array.from({ length: 40 }, (_, i) => { const r = i / 5 | 0, c = i % 5, on = (r * 7 + 3) % 5 === c; return `<circle cx="${40 + r * 62}" cy="${34 + c * 58}" r="19" ${on ? 'class="on"' : ''} style="animation-delay:${.2 + r * .09}s"/>` }).join('')}</svg>`
+const mine = id => { const A = ls.get('exam:' + id), n = A ? Object.keys(A).length : 0, d = ls.get('done:' + id); return { n, score: d?.n ? Math.round(d.good / d.n * 100) : null, left: d?.left?.length || 0 } }
+const meter = (n, of) => `<span class="meter" aria-hidden="true"><i style="width:${Math.min(100, n / of * 100)}%"></i></span>`
+const again = (html, retry) => { $('#box').innerHTML = html; $('#re').onclick = retry }
 function home() {
+  const last = ls.get('last'), at = last && mine(last.id)
   show(`${top()}<main><section class="hero"><div class="wrap"><div><h1>اختر جامعتك</h1><p>تبدأ الأسئلة مباشرة. إذا أخطأت في سؤال، يظهر لك شرح متحرك يوضح الجواب.</p></div>${art()}</div></section>
+  ${at?.n ? `<section class="wrap resume"><a href="${examUrl(last.id)}"><span class="grow"><small>أكمل من حيث توقفت</small><b><bdi>${esc(last.title)}</bdi></b>${meter(at.n, last.count)}<small>أجبت عن ${at.n} من ${last.count}</small></span><span class="go" aria-hidden="true">أكمل</span></a></section>` : ''}
   <section class="wrap page" id="box"><p class="small">جارٍ التحميل…</p></section></main>${foot()}`)
   const box = $('#box')
-  api('unis').then(({ universities: U }) => {
-    if (!box.isConnected) return
+  const draw = U => {
     if (!U.length) return void (box.innerHTML = '<h2>لا توجد امتحانات منشورة الآن</h2><p>ارجع لاحقاً، أو اسأل أستاذك عن موعد النشر.</p>')
     box.innerHTML = `${U.length > 6 ? '<label for="uni" class="find">ابحث عن جامعتك<input id="uni" type="search" autocomplete="off"></label>' : ''}<div class="unis" id="unis"></div>`
-    const draw = () => {
+    const list = () => {
       const n = norm($('#uni')?.value || ''), m = U.filter(u => norm(u.name).includes(n))
-      $('#unis').innerHTML = m.map(u => `<button data-u="${esc(u.name)}"><span class="grow"><b>${esc(u.name)}</b><small>${nE(u.exams)}، ${nQ(u.questions)}</small></span><span class="go" aria-hidden="true">ابدأ</span></button>`).join('') || '<p>لا توجد امتحانات لجامعة بهذا الاسم.</p>'
+      $('#unis').innerHTML = m.map(u => `<a href="${uniUrl(u.name)}"><span class="grow"><b>${esc(u.name)}</b><small>${nE(u.exams)}، ${nQ(u.questions)}</small></span><span class="go" aria-hidden="true">ابدأ</span></a>`).join('') || '<p>لا توجد امتحانات لجامعة بهذا الاسم.</p>'
     }
-    if ($('#uni')) $('#uni').oninput = draw
-    $('#unis').onclick = e => { const b = e.target.closest('[data-u]'); if (b) enter(b.dataset.u) }
-    draw()
-  }).catch(e => { if (box.isConnected) { box.innerHTML = `<p class="err">${esc(e.message)}</p><button id="re" style="margin-top:14px">حاول مرة أخرى</button>`; $('#re').onclick = home } })
+    if ($('#uni')) $('#uni').oninput = list
+    list()
+  }
+  const old = ls.get(kept('unis', {}))?.universities
+  if (old?.length) draw(old)
+  read('unis').then(({ universities: U }) => { if (box.isConnected && JSON.stringify(U) !== JSON.stringify(old?.length ? old : 0)) draw(U) })
+    .catch(e => { if (box.isConnected && !old?.length) again(`<p class="err">${esc(e.message)}</p><button id="re" style="margin-top:14px">حاول مرة أخرى</button>`, home) })
 }
-let entering = false
-async function enter(uni) {
-  if (entering) return
-  entering = true
-  try {
-    const { exams } = await api('exams', { uni })
-    if (exams.length === 1) return await openExam(exams[0].id, uni)
-    show(`${top()}<main class="wrap narrow page"><h1>${esc(uni)}</h1>${exams.length ? `<div class="found"><ul>${exams.map(e => `<li><div><h3>${esc(e.title)}</h3><p class="small">${nQ(e.count)}</p></div><button class="main" data-id="${e.id}">ابدأ</button></li>`).join('')}</ul></div>` : '<p style="margin-block:12px 20px">لا توجد أسئلة منشورة لهذه الجامعة الآن.</p>'}<button data-go="home">اختر جامعة أخرى</button></main>`)
-    app.querySelector('.found')?.addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openExam(b.dataset.id, uni).catch(x => toast(x.message)) })
-  } catch (e) { toast(e.message) } finally { entering = false }
+// Opens a page that needs data first. An answer that comes after the student moved on is dropped.
+let turn = 0
+async function load(get, draw) {
+  const my = ++turn
+  const slow = setTimeout(() => { if (my === turn) show(`${top()}<main class="wrap narrow page" id="box"><p class="small">جارٍ التحميل…</p></main>`) }, 250)
+  try { const d = await get(); clearTimeout(slow); if (my === turn) draw(d) }
+  catch (e) {
+    clearTimeout(slow); if (my !== turn) return
+    show(`${top()}<main class="wrap narrow page" id="box"></main>`)
+    again(`<h1>تعذر فتح الصفحة</h1><p class="err" style="margin-block:12px 18px">${esc(e.message)}</p><div class="row"><button class="main" id="re">حاول مرة أخرى</button><button data-go="home">اختر جامعتك</button></div>`, route)
+  }
 }
-async function openExam(id, uni) { examRoom((await api('exam', { id })).exam, uni) }
+async function share(title, hash) {
+  const url = location.origin + location.pathname + hash
+  try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('نُسخ الرابط') } }
+  catch (e) { if (e.name !== 'AbortError') { confirmBox('رابط الامتحان', `<p dir="ltr" style="overflow-wrap:anywhere;user-select:all">${esc(url)}</p>`, 'تم', 'إغلاق') } }
+}
+const openUni = uni => load(() => read('exams', { uni }), ({ exams }) => {
+  show(`${top()}<main class="wrap narrow page"><h1>${esc(uni)}</h1>${exams.length ? `<div class="found mine"><ul>${exams.map(e => {
+    const m = mine(e.id)
+    return `<li><div><h3><bdi>${esc(e.title)}</bdi></h3><p class="small">${m.n ? `أجبت عن ${m.n} من ${e.count}` : nQ(e.count)}${m.score === null ? '' : `، آخر نتيجة ${m.score}%`}</p>${m.n ? meter(m.n, e.count) : ''}${m.score !== null && !m.n ? `<p class="small"><a href="${examUrl(e.id, 'result')}">النتيجة ومراجعة الأخطاء</a></p>` : ''}</div><a class="btn main" href="${examUrl(e.id)}">${m.n ? 'أكمل' : m.score === null ? 'ابدأ' : 'أعد'}</a></li>`
+  }).join('')}</ul></div>` : '<p style="margin-block:12px 20px">لا توجد أسئلة منشورة لهذه الجامعة الآن.</p>'}<div class="row"><button data-go="home">اختر جامعة أخرى</button>${exams.length ? '<button id="share">شارك رابط الجامعة</button>' : ''}</div></main>`)
+  if ($('#share')) $('#share').onclick = () => share(uni, uniUrl(uni))
+})
+const openExam = (id, part) => load(() => read('exam', { id }), ({ exam }) => {
+  const d = ls.get('done:' + id)
+  if (part === 'result' && d) return result(exam, d)
+  if (part && !(part === 'mistakes' && d?.left?.length)) return go(examUrl(id), true)
+  examRoom(exam, part)
+})
 
 // ---------- exam ----------
 const isRight = (q, p = []) => q.options.every((o, k) => o.ok === p.includes(k))
@@ -86,12 +124,12 @@ const isRight = (q, p = []) => q.options.every((o, k) => o.ok === p.includes(k))
 const AR = {
   dir: 'rtl', brand: 'قاعة الامتحان', prev: 'السابق', next: 'التالي', finish: 'إنهاء الامتحان', close: 'إغلاق', multi: 'اختر كل الأجوبة الصحيحة.', check: 'تأكيد الجواب',
   ok: 'صحيح', no: 'خطأ', left: 'متبقٍ', yours: 'جوابك', yoursOk: 'جوابك، صحيح', right: 'الجواب الصحيح', why: 'الشرح', replay: 'إعادة العرض', showWhy: 'اعرض الشرح', review: 'مراجعة الأخطاء', none: 'لم تجب عن هذا السؤال.', back: 'أكمل الحل',
-  all: 'أعد الامتحان', home: 'اختر جامعة أخرى', map: 'الأسئلة', q: (i, n) => `السؤال ${i} من ${n}`, score: (g, n) => `جاوبت ${g} من ${n} صح`, blank: n => `أسئلة بلا جواب: ${n}`, perfect: 'كل أجوبتك صحيحة.'
+  all: 'أعد الامتحان كاملاً', home: 'الامتحانات الأخرى', share: 'شارك الامتحان', fix: n => `أعد الأخطاء فقط (${n})`, fixing: 'إعادة الأخطاء', fixed: (g, n) => `صححت ${g} من ${n} من أخطائك.`, map: 'الأسئلة', q: (i, n) => `السؤال ${i} من ${n}`, score: (g, n) => `${g} من ${n} إجابات صحيحة`, blank: n => `أسئلة بلا جواب: ${n}`, perfect: 'كل أجوبتك صحيحة.', fixedAll: 'صححت كل أخطائك.'
 }
 const EN = {
   dir: 'ltr', brand: 'Exam Hall', prev: 'Previous', next: 'Next', finish: 'Finish exam', close: 'Close', multi: 'Choose all correct answers.', check: 'Submit answer',
   ok: 'Correct', no: 'Incorrect', left: 'Remaining', yours: 'Your answer', yoursOk: 'Your answer, correct', right: 'Correct answer', why: 'Explanation', replay: 'Replay', showWhy: 'Show explanation', review: 'Review your mistakes', none: 'You did not answer this question.', back: 'Keep going',
-  all: 'Retake the exam', home: 'Choose another university', map: 'Questions', q: (i, n) => `Question ${i} of ${n}`, score: (g, n) => `${g} of ${n} correct`, blank: n => `Unanswered questions: ${n}`, perfect: 'Every answer is correct.'
+  all: 'Retake the whole exam', home: 'Other exams', share: 'Share this exam', fix: n => `Retry mistakes only (${n})`, fixing: 'Retrying your mistakes', fixed: (g, n) => `You corrected ${g} of your ${n} mistakes.`, map: 'Questions', q: (i, n) => `Question ${i} of ${n}`, score: (g, n) => `${g} of ${n} correct`, blank: n => `Unanswered questions: ${n}`, perfect: 'Every answer is correct.', fixedAll: 'You corrected all your mistakes.'
 }
 // Subscripts are written _{k}.
 const rich = s => esc(s).replace(/_\{([^{}]{1,16})\}/g, '<sub>$1</sub>')
@@ -108,16 +146,21 @@ function explain(el, q, p, T) {
 }
 const optRow = (q, p, T) => q.options.map((o, k) => { const m = p.includes(k); return `<div class="o ${o.ok ? 'right' : m ? 'wrong' : ''}"><span class="bub">${L[k]}</span><span class="grow" dir="auto">${rich(o.text)}</span>${o.ok || m ? `<em>${o.ok ? (m ? T.yoursOk : T.right) : T.yours}</em>` : ''}</div>` }).join('')
 
-function examRoom(E, uni) {
-  const T = /[\u0600-\u06ff]/.test(JSON.stringify(E.questions.map(q => [q.text, q.options]))) ? AR : EN, attr = `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`
-  const Q = E.questions, key = 'exam:' + E.id, saved = ls.get(key) || {}
+const speak = E => { const T = /[\u0600-\u06ff]/.test(JSON.stringify(E.questions.map(q => [q.text, q.options]))) ? AR : EN; return [T, `dir="${T.dir}" lang="${T === EN ? 'en' : 'ar'}"`] }
+const valid = (q, p) => Array.isArray(p) && p.length > 0 && p.every(k => q.options[k])
+// part 'mistakes' asks only the questions still wrong in the last result.
+function examRoom(E, part) {
+  const [T, attr] = speak(E), fix = part === 'mistakes', D = ls.get('done:' + E.id)
+  const Q = fix ? E.questions.filter(q => D.left.includes(q.id)) : E.questions, key = (fix ? 'fix:' : 'exam:') + E.id, saved = ls.get(key) || {}
+  if (!Q.length) return go(examUrl(E.id), true)
+  if (!fix) ls.set('last', { id: E.id, title: E.title, count: Q.length })
   let A = {}, i
-  for (const q of Q) { const p = saved[q.id]; if (Array.isArray(p) && p.length && p.every(k => q.options[k])) A[q.id] = p }
+  for (const q of Q) if (valid(q, saved[q.id])) A[q.id] = saved[q.id]
 
   function room() {
     i = Math.max(0, Q.findIndex(q => !A[q.id]))
     show(`${top(`<button id="end" class="quiet">${T.finish}</button>`, T.brand)}<div class="prog" aria-hidden="true"><i id="bar"></i></div>
-    <main class="wrap room" ${attr}><div class="work"><p class="small"><bdi>${esc(E.title)}</bdi></p><section id="q"></section><section id="why" class="whybox" aria-live="polite" hidden></section>
+    <main class="wrap room" ${attr}><div class="work"><p class="small"><bdi>${esc(E.title)}</bdi>${fix ? `<br><b>${T.fixing}</b>` : ""}</p><section id="q"></section><section id="why" class="whybox" aria-live="polite" hidden></section>
     <nav class="row nav"><button id="prev">${T.prev}</button><span class="grow"></span><button class="main" id="next"></button></nav></div>
     <aside><h2>${T.map}</h2><div class="dots" id="dots"></div><dl id="sum"></dl></aside></main>`)
     app.firstElementChild.dir = T.dir
@@ -168,15 +211,26 @@ function examRoom(E, uni) {
   async function finish() {
     const blank = Q.filter(q => !A[q.id]).length
     if (blank && !await confirmBox(`${T.finish}${T === EN ? '?' : '؟'}`, `<p>${T.blank(blank)}</p>`, T.finish, T.back, T.dir)) return
-    ls.del(key)
-    const bad = Q.filter(q => !isRight(q, A[q.id])), good = Q.length - bad.length
-    show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(good / Q.length * 100)}%</div><div><h1>${T.score(good, Q.length)}</h1><p><bdi>${esc(E.title)}</bdi></p><div class="row"><button class="main" id="all">${T.all}</button><button data-go="home" class="quiet">${T.home}</button></div></div></div></section>
-    <section class="wrap narrow page">${bad.length ? `<h2>${T.review}</h2>${bad.map((q, n) => { const p = A[q.id] || []; return `<article class="rev"><h3>${T.q(Q.indexOf(q) + 1, Q.length)}</h3><p class="pre" dir="auto">${rich(q.text)}</p>${img(q.image)}<div class="opts done">${optRow(q, p, T)}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}${canExplain(q) ? `<div><button data-why="${n}">${/[\u0600-\u06ff]/.test(q.why || '') ? AR.showWhy : T.showWhy}</button></div><section class="whybox" hidden></section>` : ''}</article>` }).join('')}` : `<h2>${T.perfect}</h2>`}</section></main>`)
-    app.firstElementChild.dir = T.dir
-    $('#all').onclick = () => { A = {}; room() }
-    app.querySelector('.page').onclick = e => { const b = e.target.closest('[data-why]'); if (b) { const q = bad[b.dataset.why], el = b.closest('.rev').querySelector('.whybox'); b.parentElement.remove(); explain(el, q, A[q.id] || [], T) } }
+    const left = Q.filter(q => !isRight(q, A[q.id])).map(q => q.id)
+    const next = fix ? { ...D, A: { ...D.A, ...A }, left, fixed: [Q.length - left.length, Q.length] } : { A, left, good: Q.length - left.length, n: Q.length }
+    ls.del(key); if (!fix) ls.del('fix:' + E.id)
+    if (!ls.set('done:' + E.id, next)) return result(E, next)
+    go(examUrl(E.id, 'result'), true)
   }
   room()
+}
+
+function result(E, D) {
+  const [T, attr] = speak(E), Q = E.questions, bad = Q.filter(q => D.left.includes(q.id)), pick = q => valid(q, D.A[q.id]) ? D.A[q.id] : []
+  const uni = E.universities?.[0]
+  show(`${top('', T.brand)}<main ${attr}><section class="score"><div class="wrap"><div class="big">${Math.round(D.good / D.n * 100)}%</div><div><h1>${T.score(D.good, D.n)}</h1><p><bdi>${esc(E.title)}</bdi>${D.fixed ? `<br>${T.fixed(...D.fixed)}` : ''}</p><div class="row">${bad.length ? `<button class="main" id="fix">${T.fix(bad.length)}</button>` : ''}<button class="${bad.length ? 'quiet' : 'main'}" id="all">${T.all}</button><button id="others" class="quiet">${T.home}</button><button id="share" class="quiet">${T.share}</button></div></div></div></section>
+  <section class="wrap narrow page">${bad.length ? `<h2>${T.review}</h2>${bad.map((q, n) => { const p = pick(q); return `<article class="rev"><h3>${T.q(Q.indexOf(q) + 1, Q.length)}</h3><p class="pre" dir="auto">${rich(q.text)}</p>${img(q.image)}<div class="opts done">${optRow(q, p, T)}</div>${p.length ? '' : `<p class="small">${T.none}</p>`}${canExplain(q) ? `<div><button data-why="${n}">${/[\u0600-\u06ff]/.test(q.why || '') ? AR.showWhy : T.showWhy}</button></div><section class="whybox" hidden></section>` : ''}</article>` }).join('')}` : `<h2>${D.fixed ? T.fixedAll : T.perfect}</h2>`}</section></main>`)
+  app.firstElementChild.dir = T.dir
+  if (bad.length) $('#fix').onclick = () => { ls.del('fix:' + E.id); go(examUrl(E.id, 'mistakes')) }
+  $('#all').onclick = () => { ls.del('exam:' + E.id); go(examUrl(E.id)) }
+  $('#others').onclick = () => go(uni ? uniUrl(uni) : 'home')
+  $('#share').onclick = () => share(E.title, examUrl(E.id))
+  app.querySelector('.page').onclick = e => { const b = e.target.closest('[data-why]'); if (b) { const q = bad[b.dataset.why], el = b.closest('.rev').querySelector('.whybox'); b.parentElement.remove(); explain(el, q, pick(q), T) } }
 }
 
 // ---------- admin ----------
@@ -196,11 +250,12 @@ function adminHome() {
     const { exams } = await api('admin/list')
     known = [...new Map(exams.flatMap(e => e.universities).map(u => [norm(u), u])).values()]
     adminShell(`<main class="wrap page"><div class="row"><h1 class="grow">الامتحانات</h1><button class="main" id="new">امتحان جديد</button></div>
-    ${exams.length ? `<div class="found"><ul>${exams.map(e => `<li data-id="${e.id}"><div><h3>${esc(e.title)} <span class="tag">${!e.published ? 'مسودة' : 'منشور'}</span></h3><p class="facts"><span>${esc(e.universities.join('، ') || 'بلا جامعة')}</span><span>${nQ(e.count)}</span></p></div><div class="row"><button data-a="edit">تعديل</button><button data-a="copy">نسخة</button><button class="text" data-a="del">حذف</button></div></li>`).join('')}</ul></div>` : '<p style="margin-top:20px">لا توجد امتحانات بعد. ابدأ بامتحان جديد.</p>'}</main>`)
+    ${exams.length ? `<div class="found"><ul>${exams.map(e => `<li data-id="${e.id}"><div><h3>${esc(e.title)} <span class="tag">${!e.published ? 'مسودة' : 'منشور'}</span></h3><p class="facts"><span>${esc(e.universities.join('، ') || 'بلا جامعة')}</span><span>${nQ(e.count)}</span></p></div><div class="row"><button data-a="edit">تعديل</button><button data-a="copy">نسخة</button>${e.published ? '<button data-a="link">رابط الطلاب</button>' : ''}<button class="text" data-a="del">حذف</button></div></li>`).join('')}</ul></div>` : '<p style="margin-top:20px">لا توجد امتحانات بعد. ابدأ بامتحان جديد.</p>'}</main>`)
     $('#new').onclick = () => editor({ title: '', universities: [], published: false, questions: [] })
     app.querySelector('.found')?.addEventListener('click', ev => {
       const b = ev.target.closest('[data-a]'); if (!b) return
       const id = b.closest('li').dataset.id, a = b.dataset.a
+      if (a === 'link') return share(exams.find(x => x.id === id).title, examUrl(id))
       guard(async () => {
         if (a === 'del') {
           const e = exams.find(x => x.id === id)
@@ -294,7 +349,7 @@ Explanation: 2 + 2 = 4</pre><p class="small">تصلح أيضاً: أ) ب) ج) د
   $('#pub').onclick = () => save(true)
   $('#draft').onclick = () => save(false)
   const bye = e => { if (touched) e.preventDefault() }
-  addEventListener('beforeunload', bye); leaveView = () => removeEventListener('beforeunload', bye)
+  addEventListener('beforeunload', bye); leaveView = () => removeEventListener('beforeunload', bye); unsaved = () => touched
   drawU(); drawQ()
 }
 async function shrink(file) {
@@ -330,6 +385,18 @@ function parse(src) {
 }
 window.parseQuestions = parse
 
-addEventListener('hashchange', () => go(location.hash === '#admin' ? 'admin' : 'home'))
-go(location.hash === '#admin' ? 'admin' : 'home')
+function route() {
+  turn++
+  const [, kind, id, part] = location.hash.split('/')
+  if (location.hash === '#admin') return adminHome()
+  if (kind === 'u' && id) { let u = ''; try { u = decodeURIComponent(id) } catch {} return u ? openUni(u) : home() }
+  if (kind === 'e' && id) return openExam(id, part)
+  home()
+}
+addEventListener('hashchange', () => {
+  if (unsaved() && !confirm('ستفقد التعديلات التي لم تحفظها. هل تريد الخروج؟')) return void history.pushState(null, '', '#admin')
+  route()
+})
+route()
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})
 }

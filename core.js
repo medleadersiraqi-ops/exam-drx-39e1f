@@ -104,7 +104,7 @@ export function createApp({ store, password, content = [] }) {
     async exam({ id }) {
       const e = await exam(id)
       need(e.published, 404, 'الامتحان غير منشور')
-      return { exam: { id: e.id, title: e.title, questions: e.questions } }
+      return { exam: { id: e.id, title: e.title, universities: e.universities, questions: e.questions } }
     },
 
     async login({ password: p }, ip) {
@@ -144,9 +144,9 @@ export function createApp({ store, password, content = [] }) {
   }
 
   async function plant() {
-    for (const e of content) {
+    await Promise.all(content.map(async e => {
       const key = 'site/content-' + e.id, done = await store.get(key), v = e.v ?? 1
-      if (done && (done.v ?? 1) >= v) continue
+      if (done && (done.v ?? 1) >= v) return
       const mine = done && await store.get('exam/' + e.id)
       if (!done) await putExam(cleanExam(e, { id: e.id }))
       else if (mine) {
@@ -156,7 +156,7 @@ export function createApp({ store, password, content = [] }) {
         await putExam(mine)
       }
       await store.set(key, { v, at: Date.now() })
-    }
+    }))
     // Earlier versions planted a sample exam for every university.
     if (await store.get('site/seeded')) {
       for (const e of await allMeta()) if (e.sample && e.title === 'نموذج تجريبي: معلومات علمية عامة') { await store.del('meta/' + e.id); await store.del('exam/' + e.id) }
