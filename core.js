@@ -149,7 +149,11 @@ export function createApp({ store, password, content = [] }) {
       if (done && (done.v ?? 1) >= v) return
       const mine = done && await store.get('exam/' + e.id)
       if (!done) await putExam(cleanExam(e, { id: e.id }))
-      else if (mine) {
+      // `renew` swaps in a rewritten exam, unless the teacher has edited the stored one. Questions that stay keep their id, so saved answers survive.
+      else if (mine && e.renew && mine.updatedAt <= done.at) {
+        const ids = new Map(mine.questions.map(q => [q.text, q.id]))
+        await putExam(cleanExam({ ...mine, title: e.title, questions: e.questions.map(q => ({ ...q, id: ids.get(q.text) })) }, mine))
+      } else if (mine) {
         const by = new Map(e.questions.map(q => [q.text, q]))
         for (const q of mine.questions) { const n = by.get(q.text); if (n?.why && !/[\u0600-\u06ff]/.test(q.why)) q.why = n.why; q.scene ||= n?.scene ?? '' }
         if (e.was) mine.universities = mine.universities.map(u => normUni(u) === normUni(e.was) ? e.universities[0] : u)

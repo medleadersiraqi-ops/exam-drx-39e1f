@@ -113,6 +113,16 @@ test('shipped exams: planted once, old copies gain explanations, edits and delet
   assert.equal((await post(app, 'exams', { uni: 'مدينة العلم' })).exams.length, 0)
 })
 
+test('a rewritten exam replaces the stored one, unless the teacher edited it', async () => {
+  const s = setup(), Q = (text, ok) => ({ text, why: 'شرح', options: [{ text: 'a', ok }, { text: 'b', ok: !ok }] })
+  const go = async (v, questions) => { const app = createApp({ store: s.store, password: 'secret-pass', content: [{ id: 'renewed1', v, renew: true, title: 'T', universities: ['x'], published: true, questions }] }); return (await (await app(new Request('http://x/api/exam', { method: 'POST', body: '{"id":"renewed1"}' }))).json()).exam.questions }
+  const one = await go(1, [Q('keep', true), Q('drop', true)]), two = await go(2, [Q('new', false), Q('keep', true)])
+  assert.deepEqual(two.map(q => q.text), ['new', 'keep'])
+  assert.equal(two[1].id, one[0].id)
+  s.m.get('exam/renewed1').updatedAt = Date.now() + 5000
+  assert.deepEqual((await go(3, [Q('other', true)])).map(q => q.text), ['new', 'keep'])
+})
+
 test('every label in the drawings is in Arabic', () => {
   globalThis.window = globalThis
   for (const f of ['scenes-ar.js', 'scenes.js']) (0, eval)(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'))
