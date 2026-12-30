@@ -123,6 +123,21 @@ test('a rewritten exam replaces the stored one, unless the teacher edited it', a
   assert.deepEqual((await go(3, [Q('other', true)])).map(q => q.text), ['new', 'keep'])
 })
 
+test('students keep their exams while the store is failing', async () => {
+  const s = setup(), down = async () => { throw new Error('store down') }
+  const post = async (app, name, b) => { const r = await app(new Request('http://x/api/' + name, { method: 'POST', body: JSON.stringify(b) })); return [r.status, await r.json()] }
+  const dead = createApp({ store: { get: down, set: down, setNew: down, del: down, keys: down }, password: 'secret-pass', content })
+  assert.equal((await post(dead, 'unis', {}))[1].universities.length, 2)
+  assert.equal((await post(dead, 'exams', { uni: 'اشور' }))[1].exams.length, 6)
+  for (const e of content) assert.equal((await post(dead, 'exam', { id: e.id }))[1].exam.questions.length, e.questions.length)
+  assert.equal((await post(dead, 'exam', { id: 'missing123' }))[0], 500)
+  let broken = false
+  const store = Object.fromEntries(Object.entries(s.store).map(([k, f]) => [k, (...a) => broken ? down() : f(...a)])), app = createApp({ store, password: 'secret-pass', content })
+  const before = await post(app, 'exam', { id: 'laserphysics70' })
+  broken = true
+  assert.deepEqual(await post(app, 'exam', { id: 'laserphysics70' }), before)
+})
+
 test('every label in the drawings is in Arabic', () => {
   globalThis.window = globalThis
   for (const f of ['scenes-ar.js', 'scenes.js']) (0, eval)(readFileSync(new URL('../public/' + f, import.meta.url), 'utf8'))

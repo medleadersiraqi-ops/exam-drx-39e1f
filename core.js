@@ -78,6 +78,23 @@ export function createApp({ store, password, content = [] }) {
     need(e, 404, 'الامتحان غير موجود')
     return e
   }
+  // When the store fails, students get the last copy this instance read, or else the exam as shipped. Teachers still see the error.
+  const good = new Map()
+  let trouble = ''
+  const steady = async (key, read, shipped) => {
+    try { await ready(); const v = await read(); good.set(key, v); trouble = ''; return v } catch (e) {
+      if (e instanceof Refuse) throw e
+      console.error(e)
+      trouble = `${e.name} ${/\b[45]\d\d\b/.exec(e.message)?.[0] ?? ''}`.trim()
+      const v = good.get(key) ?? shipped()
+      if (!v) throw e
+      return v
+    }
+  }
+  const shipped = content.filter(e => e.published).map((e, n) => ({ ...e, updatedAt: n, questions: e.questions.map((q, i) => ({ multi: false, image: '', ...q, id: `${e.id}-${i}`, options: q.options.map(o => ({ text: o.text, ok: !!o.ok })) })) }))
+  const metaNow = () => steady('meta', allMeta, () => shipped.map(summary))
+  const examNow = id => steady('exam/' + id, () => exam(id), () => shipped.find(e => e.id === id))
+  const ready = () => planted ??= plant().catch(e => { planted = null; throw e })
   const putExam = async e => { await store.set('exam/' + e.id, e); await store.set('meta/' + e.id, summary(e)) }
   const isFor = (e, uni) => e.universities.some(x => normUni(x) === normUni(uni))
 
@@ -85,7 +102,7 @@ export function createApp({ store, password, content = [] }) {
     // Only universities that a teacher wrote on a published exam.
     async unis() {
       const by = new Map()
-      for (const e of await allMeta()) if (e.published) for (const name of e.universities) {
+      for (const e of await metaNow()) if (e.published) for (const name of e.universities) {
         const u = by.get(normUni(name)) ?? { name, exams: 0, questions: 0 }
         u.exams++; u.questions += e.count
         by.set(normUni(name), u)
@@ -96,13 +113,13 @@ export function createApp({ store, password, content = [] }) {
     async exams({ uni }) {
       need(normUni(uni), 400, 'اختر الجامعة')
       return {
-        exams: (await allMeta()).filter(e => e.published && isFor(e, uni)).sort((a, b) => b.updatedAt - a.updatedAt)
+        exams: (await metaNow()).filter(e => e.published && isFor(e, uni)).sort((a, b) => b.updatedAt - a.updatedAt)
           .map(({ id, title, count }) => ({ id, title, count }))
       }
     },
 
     async exam({ id }) {
-      const e = await exam(id)
+      const e = await examNow(id)
       need(e.published, 404, 'الامتحان غير منشور')
       return { exam: { id: e.id, title: e.title, universities: e.universities, questions: e.questions } }
     },
@@ -170,16 +187,16 @@ export function createApp({ store, password, content = [] }) {
 
   return async function app(req, ip = '') {
     const reply = (status, body) => new Response(JSON.stringify(body), {
-      status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
+      status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...trouble && { 'x-store': trouble } }
     })
     try {
       need(req.method === 'POST', 405, 'طلب غير صحيح')
-      await (planted ??= plant().catch(e => { planted = null; throw e }))
       const name = new URL(req.url).pathname.replace(/^\/api\//, '')
       const isAdm = name.startsWith('admin/')
       const table = isAdm ? admin : open, fn = isAdm ? name.slice(6) : name
       need(Object.hasOwn(table, fn), 404, 'طلب غير موجود')
       if (isAdm) need(await isAdmin(req), 401, 'سجّل الدخول من جديد')
+      if (isAdm) await ready()
       let body
       try { body = await req.json() } catch { body = null }
       need(body && typeof body === 'object', 400, 'بيانات غير صحيحة')

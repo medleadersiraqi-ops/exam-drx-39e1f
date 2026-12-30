@@ -387,7 +387,8 @@ window.parseQuestions = parse
 
 function route() {
   turn++
-  const [, kind, id, part] = location.hash.split('/')
+  let [, kind, id, part] = location.hash.split('/')
+  if (kind === 'e' && id) id = /^[a-z0-9]*/.exec(id)[0] // a link pasted in a chat may drag symbols along
   if (location.hash === '#admin') return adminHome()
   if (kind === 'u' && id) { let u = ''; try { u = decodeURIComponent(id) } catch {} return u ? openUni(u) : home() }
   if (kind === 'e' && id) return openExam(id, part)
